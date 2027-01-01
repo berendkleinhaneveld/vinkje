@@ -1,0 +1,45 @@
+# Maintainer: Berend Klein Haneveld
+# Builds Vinkje from a checkout, for Arch Linux and Omarchy on x86_64 and
+# ARM64:  cd platform/linux/arch && makepkg -si
+pkgname=vinkje-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Keeps folders in sync with Nextcloud, Dropbox and Google Drive"
+arch=('x86_64' 'aarch64')
+url="https://github.com/berendkleinhaneveld/vinkje"
+license=('MIT OR Apache-2.0')
+depends=('gcc-libs' 'webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator')
+makedepends=('cargo' 'git')
+optdepends=('python-nautilus: sync state emblems in GNOME Files'
+            'wl-clipboard: copy share links from the file manager menu'
+            'libnotify: notifications from the file manager menu'
+            'libsecret: keep sign-ins in the system keyring')
+provides=('vinkje')
+conflicts=('vinkje')
+source=()
+
+_repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+
+pkgver() {
+    cd "$_repo"
+    printf "%s.r%s.%s" "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+    cd "$_repo"
+    cargo build --release --locked -p vinkje-daemon -p vinkje-cli -p vinkje-app
+}
+
+package() {
+    cd "$_repo"
+    install -Dm755 target/release/vinkjed "$pkgdir/usr/bin/vinkjed"
+    install -Dm755 target/release/vinkje "$pkgdir/usr/bin/vinkje"
+    install -Dm755 target/release/vinkje-app "$pkgdir/usr/bin/vinkje-app"
+    install -Dm644 platform/linux/systemd/vinkjed.service "$pkgdir/usr/lib/systemd/user/vinkjed.service"
+    install -Dm644 platform/linux/nautilus/vinkje_nautilus.py "$pkgdir/usr/share/nautilus-python/extensions/vinkje_nautilus.py"
+    install -Dm644 platform/linux/dolphin/vinkje.desktop "$pkgdir/usr/share/kio/servicemenus/vinkje.desktop"
+    install -Dm644 platform/linux/vinkje.desktop "$pkgdir/usr/share/applications/vinkje.desktop"
+    install -Dm644 crates/vinkje-app/icons/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/vinkje.png"
+    install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+    install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
+}
