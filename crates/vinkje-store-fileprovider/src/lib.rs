@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use vinkje_backend::{Backend, BackendError, ErrorKind, Kind, RemoteId, RemoteIndex, RemoteItem, no_progress};
+use vinkje_backend::{Backend, BackendError, ErrorKind, Kind, RemoteId, RemoteItem, no_progress};
 use vinkje_core::engine::link_file_content;
 use vinkje_core::ignore::IgnoreRules;
 use vinkje_core::store::{LocalEntry, LocalStore, LocalTree, StoreCaps};
