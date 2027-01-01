@@ -1,0 +1,96 @@
+/* The colors are those of a chaffinch, the "vink" in Vinkje, and each
+   stands for one state: the olive of its rump for "ticked", the slate of
+   its crown for "working", the rust of its breast for "needs you". */
+:root {
+  --ground: #e9edf0;
+  --paper: #f7f9fa;
+  --ink: #1d2730;
+  --quiet: #5a6873;
+  --rule: #c5cdd4;
+  --ticked: #5d7a2a;
+  --working: #3e546e;
+  --needs: #b3512f;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ground: #171d23; --paper: #1f272f; --ink: #e6ebef; --quiet: #9aa7b2; --rule: #36424d; --ticked: #a9c46c; --working: #8fb0d3; --needs: #e8896a; }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+header { padding: 22px 28px 0; }
+h1 { margin: 0; font-size: 44px; line-height: 1; letter-spacing: -0.03em; font-weight: 800; }
+#headline { margin: 6px 0 18px; font-size: 17px; color: var(--quiet); }
+#headline.ticked { color: var(--ticked); }
+#headline.needs { color: var(--needs); }
+h2 { font-size: 15px; margin: 22px 0 4px; }
+nav { display: flex; gap: 22px; border-bottom: 2px solid var(--ink); }
+nav button { all: unset; cursor: pointer; padding: 6px 0 8px; color: var(--quiet); font-weight: 600; border-bottom: 4px solid transparent; margin-bottom: -2px; }
+nav button.on { color: var(--ink); border-bottom-color: var(--ink); }
+nav button:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--working); outline-offset: 2px; }
+#attention-count { color: var(--needs); }
+main { flex: 1; overflow: auto; padding: 8px 28px 28px; }
+.tab { display: none; }
+.tab.on { display: block; }
+
+button { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: 4px 11px; cursor: pointer; }
+button:hover { border-color: var(--ink); }
+button.primary { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+button.danger:hover { border-color: var(--needs); color: var(--needs); }
+button:disabled { opacity: 0.5; cursor: default; }
+input[type=text], input[type=password], input[type=number], textarea { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; width: 100%; }
+input[type=number] { width: 7em; }
+textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; resize: vertical; }
+label { display: block; margin: 12px 0; font-weight: 600; }
+label input, label textarea, label .inline { margin-top: 4px; font-weight: 400; }
+label.check { font-weight: 400; }
+.inline { display: flex; gap: 8px; align-items: center; font-weight: 400; color: var(--quiet); }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.note { color: var(--quiet); margin: 4px 0 10px; }
+.error { color: var(--needs); margin: 6px 0; }
+.error:empty, .note:empty { display: none; }
+.path { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; overflow-wrap: anywhere; }
+
+/* An account is a line in a ledger, and its tick is the state. */
+.account { display: grid; grid-template-columns: 72px 1fr; gap: 4px 16px; padding: 18px 0; border-bottom: 1px solid var(--rule); }
+.tick { grid-row: span 3; width: 72px; height: 72px; }
+.tick path { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.tick .ghost { stroke: var(--rule); }
+.tick .mark { stroke: var(--ticked); stroke-dasharray: 100; stroke-dashoffset: 0; }
+.account.working .tick .mark { stroke: var(--working); animation: draw 1.6s ease-in-out infinite; }
+.account.paused .tick .mark { stroke: var(--quiet); stroke-dashoffset: 68; }
+.account.needs .tick .mark { stroke: var(--needs); stroke-dasharray: 14 16; }
+@keyframes draw { from { stroke-dashoffset: 100; } 70%, to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .account.working .tick .mark { animation: none; stroke-dashoffset: 40; } }
+.account h3 { margin: 0; font-size: 22px; line-height: 1.15; letter-spacing: -0.01em; }
+.account h3 small { font-size: 13px; font-weight: 400; color: var(--quiet); letter-spacing: 0; margin-left: 8px; }
+.account .state { font-size: 15px; color: var(--ticked); }
+.account.working .state { color: var(--working); }
+.account.paused .state { color: var(--quiet); }
+.account.needs .state { color: var(--needs); }
+.account .where { color: var(--quiet); }
+.account .actions { grid-column: 2; margin-top: 8px; }
+.ask { grid-column: 2; border-left: 4px solid var(--needs); padding: 6px 12px; margin-top: 8px; background: var(--paper); }
+.ask p { margin: 0 0 6px; }
+#add { display: flex; gap: 10px; align-items: center; padding: 18px 0; color: var(--quiet); }
+#add-form { max-width: 520px; }
+.empty { color: var(--quiet); padding: 26px 0; font-size: 16px; }
+
+/* The folder picker. */
+#tree ul { list-style: none; margin: 0; padding-left: 26px; }
+#tree > ul { padding-left: 0; }
+#tree li > div { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+#tree .twist { all: unset; cursor: pointer; width: 18px; text-align: center; color: var(--quiet); }
+#tree .twist[disabled] { visibility: hidden; }
+#tree input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--ticked); }
+#tree .size { color: var(--quiet); margin-left: auto; font-variant-numeric: tabular-nums; }
+#tree .waiting { color: var(--needs); }
+
+/* Activity and the attention lists. */
+.entry { display: grid; grid-template-columns: 7.5em 7em 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.entry time { color: var(--quiet); }
+.entry .kind { font-weight: 600; }
+.entry .kind.upload, .entry .kind.download { color: var(--working); }
+.entry .kind.conflict, .entry .kind.problem { color: var(--needs); }
+.issue { padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.issue p { margin: 0 0 4px; }

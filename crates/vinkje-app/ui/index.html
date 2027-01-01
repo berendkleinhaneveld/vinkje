@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vinkje</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Vinkje</h1>
+  <p id="headline">Looking for the service…</p>
+  <nav id="tabs">
+    <button data-tab="accounts" class="on">Accounts</button>
+    <button data-tab="activity">Activity</button>
+    <button data-tab="attention">Needs you <span id="attention-count"></span></button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+</header>
+<main>
+  <section id="accounts" class="tab on">
+    <div id="account-list"></div>
+    <div id="add">
+      <span>Add an account</span>
+      <button data-add="nextcloud">Nextcloud</button>
+      <button data-add="dropbox">Dropbox</button>
+      <button data-add="google">Google Drive</button>
+    </div>
+    <form id="add-form" hidden>
+      <h2 id="add-title"></h2>
+      <label id="add-server-row">Server address <input id="add-server" type="text" placeholder="cloud.example.org" autocomplete="off" spellcheck="false"></label>
+      <label>Name <input id="add-name" type="text" autocomplete="off"></label>
+      <label id="add-folder-row">Folder on this device
+        <span class="inline"><input id="add-folder" type="text" placeholder="Vinkje picks one in your home folder" autocomplete="off" spellcheck="false"><button type="button" id="add-browse">Choose…</button></span>
+      </label>
+      <p id="add-note" class="note"></p>
+      <p id="add-error" class="error"></p>
+      <div class="row"><button type="submit" class="primary" id="add-go">Sign in</button><button type="button" id="add-cancel">Cancel</button></div>
+    </form>
+  </section>
+
+  <section id="picker" class="tab">
+    <div class="row"><button id="picker-back">← Accounts</button><h2 id="picker-title"></h2></div>
+    <p class="note">Ticked folders are on this device. Unticking a folder removes it from this device only. It stays on the server.</p>
+    <p id="picker-error" class="error"></p>
+    <div id="tree"></div>
+  </section>
+
+  <section id="activity" class="tab"><div id="activity-list"></div></section>
+
+  <section id="attention" class="tab">
+    <h2>Changed in two places</h2>
+    <p class="note">Vinkje kept both versions. Open the folder, keep what you want, and dismiss the entry.</p>
+    <div id="conflict-list"></div>
+    <h2>Could not be synced</h2>
+    <div id="problem-list"></div>
+  </section>
+
+  <section id="settings" class="tab">
+    <p id="update" class="note" hidden></p>
+    <form id="settings-form">
+      <label class="check"><input type="checkbox" id="set-autostart"> Start Vinkje when I log in</label>
+      <label>Upload limit <span class="inline"><input type="number" min="0" id="set-up"> kB per second, 0 for no limit</span></label>
+      <label>Download limit <span class="inline"><input type="number" min="0" id="set-down"> kB per second, 0 for no limit</span></label>
+      <label>Ask before syncing a new folder larger than <span class="inline"><input type="number" min="0" id="set-big"> MB, 0 to never ask</span></label>
+      <label>Check services that cannot announce changes every <span class="inline"><input type="number" min="5" max="3600" id="set-poll"> seconds</span></label>
+      <label>Never sync files matching these patterns, one per line
+        <textarea id="set-ignore" rows="5" spellcheck="false" placeholder="*.bak&#10;node_modules"></textarea>
+      </label>
+      <p class="note" id="default-ignore"></p>
+      <h2>Your app registrations</h2>
+      <p class="note">Google and Dropbox sign-ins run through an app registration of your own. Fill in what their developer consoles gave you.</p>
+      <label>Google client id <input type="text" id="set-google-id" autocomplete="off" spellcheck="false"></label>
+      <label>Google client secret <input type="password" id="set-google-secret" autocomplete="off"></label>
+      <label>Dropbox app key <input type="text" id="set-dropbox-key" autocomplete="off" spellcheck="false"></label>
+      <label>Dropbox app secret <input type="password" id="set-dropbox-secret" autocomplete="off"></label>
+      <p id="settings-error" class="error"></p>
+      <div class="row"><button type="submit" class="primary">Save</button><span id="settings-saved" class="note"></span></div>
+    </form>
+    <p class="note" id="about"></p>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

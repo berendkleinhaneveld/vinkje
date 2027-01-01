@@ -1,7 +1,10 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-exclude = ["crates/vinkje-app"]
+# The app needs the desktop libraries of the platform (WebKitGTK on Linux),
+# so plain `cargo build` and `cargo test` leave it out. Build it with
+# `cargo build -p vinkje-app`.
+default-members = ["crates/vinkje-backend", "crates/vinkje-core", "crates/vinkje-store-folder", "crates/vinkje-store-fileprovider", "crates/vinkje-store-cloudfiles", "crates/vinkje-nextcloud", "crates/vinkje-dropbox", "crates/vinkje-gdrive", "crates/vinkje-testkit", "crates/vinkje-ipc", "crates/vinkje-daemon", "crates/vinkje-cli"]
 
 [workspace.package]
 version = "0.1.0"
