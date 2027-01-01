@@ -432,7 +432,7 @@ impl Service {
         Ok(json!({"account": summary}))
     }
 
-    fn account_remove(&self, params: &Value) -> Rpc<Value> {
+    async fn account_remove(&self, params: &Value) -> Rpc<Value> {
         let id = need(params, "account")?;
         let account = self.account(id)?;
         account.stop();
@@ -445,19 +445,39 @@ impl Service {
         if let Err(e) = self.secrets.delete(&Self::secret_key(id)) {
             tracing::warn!("the sign-in of {id} could not be removed: {e}");
         }
+        let (folder, mode) = (account.cfg.folder.clone(), account.cfg.mode);
+        // The state database can only be removed once the account's loop
+        // has let go of it, which on Windows is a hard rule. Wait for
+        // that, so that a new account of the same id starts clean.
+        drop(account);
         let db = self.dirs.db_file(id);
-        for suffix in ["", "-wal", "-shm"] {
-            let mut name = db.clone().into_os_string();
-            name.push(suffix);
-            let _ = std::fs::remove_file(PathBuf::from(name));
+        let files: Vec<PathBuf> = ["", "-wal", "-shm"]
+            .iter()
+            .map(|suffix| {
+                let mut name = db.clone().into_os_string();
+                name.push(suffix);
+                PathBuf::from(name)
+            })
+            .collect();
+        for attempt in 0..60 {
+            for f in &files {
+                let _ = std::fs::remove_file(f);
+            }
+            if !files.iter().any(|f| f.exists()) {
+                break;
+            }
+            if attempt == 59 {
+                tracing::warn!("the state of {id} could not be removed: {}", db.display());
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
         let _ = std::fs::remove_dir_all(self.dirs.fp_staging(id));
-        if account.cfg.mode == Mode::FileProvider {
+        if mode == Mode::FileProvider {
             fpctl(&["remove", id]);
         }
         self.emit("accounts", Value::Null);
         // The files stay where they are.
-        Ok(json!({"removed": id, "folder": account.cfg.folder, "files_kept": account.cfg.mode == Mode::Folder}))
+        Ok(json!({"removed": id, "folder": folder, "files_kept": mode == Mode::Folder}))
     }
 
     fn set_paused(&self, params: &Value, paused: bool) -> Rpc<Value> {
@@ -618,7 +638,7 @@ impl Service {
             "account.add" => self.account_add(p, None).await,
             "account.add_wait" => self.account_add_wait(p).await,
             "account.reauth" => self.account_add(p, Some(need(p, "account")?.to_string())).await,
-            "account.remove" => self.account_remove(p),
+            "account.remove" => self.account_remove(p).await,
             "account.info" => {
                 let a = self.account(need(p, "account")?)?;
                 let e = a.engine().map_err(RpcError::refused)?;
