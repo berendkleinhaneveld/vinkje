@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/octet-stream;inode/directory;
+Actions=vinkjeLink;vinkjeDeselect;
+X-KDE-Submenu=Vinkje
+X-KDE-Priority=TopLevel
+Icon=folder-sync
+
+[Desktop Action vinkjeLink]
+Name=Copy Vinkje Link
+Icon=edit-link
+Exec=vinkje share-link --copy %f
+
+[Desktop Action vinkjeDeselect]
+Name=Stop Syncing to This Device
+Icon=folder-remote
+Exec=vinkje deselect %f

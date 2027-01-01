@@ -62,7 +62,13 @@ enum Command {
     /// Sync now.
     Sync { account: Option<String> },
     /// Print a link that shares a file or folder.
-    ShareLink(Target),
+    ShareLink {
+        #[command(flatten)]
+        target: Target,
+        /// Put the link on the clipboard and show a notification.
+        #[arg(long)]
+        copy: bool,
+    },
     /// Always keep a file or folder on this device.
     Pin(Target),
     /// Free the space of a file or folder. It stays visible and downloads when opened.
@@ -221,6 +227,36 @@ pub(crate) fn open_in_browser(url: &str) {
         ("xdg-open", vec![url])
     };
     let _ = std::process::Command::new(program).args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+}
+
+/// Puts text on the clipboard with whichever helper the desktop has.
+fn to_clipboard(text: &str) -> bool {
+    use std::io::Write;
+    let helpers: &[(&str, &[&str])] = if cfg!(target_os = "macos") {
+        &[("pbcopy", &[])]
+    } else if cfg!(windows) {
+        &[("clip", &[])]
+    } else {
+        &[("wl-copy", &[]), ("xclip", &["-selection", "clipboard"]), ("xsel", &["--clipboard", "--input"])]
+    };
+    for (program, args) in helpers {
+        let child = std::process::Command::new(program).args(*args).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn();
+        if let Ok(mut child) = child {
+            let wrote = child.stdin.take().map(|mut stdin| stdin.write_all(text.as_bytes()).is_ok()).unwrap_or(false);
+            if wrote && child.wait().map(|s| s.success()).unwrap_or(false) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Shows a desktop notification where there is a way to, for commands
+/// started from a file manager's menu, which have no terminal.
+fn notify(text: &str) {
+    if cfg!(all(unix, not(target_os = "macos"))) {
+        let _ = std::process::Command::new("notify-send").args(["--app-name=Vinkje", "Vinkje", text]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+    }
 }
 
 fn human_bytes(n: u64) -> String {
@@ -457,9 +493,25 @@ async fn run(cli: Cli) -> Result<(), String> {
         Command::Sync { account } => {
             client.call("sync", json!({"account": account})).await.map_err(rpc)?;
         }
-        Command::ShareLink(t) => {
-            let v = client.call("share_link", target_params(&t)).await.map_err(rpc)?;
-            if as_json { show(&v) } else { println!("{}", v["url"].as_str().unwrap_or("")) }
+        Command::ShareLink { target, copy } => {
+            let v = match client.call("share_link", target_params(&target)).await {
+                Ok(v) => v,
+                Err(e) => {
+                    if copy {
+                        notify(&e.message);
+                    }
+                    return Err(e.message);
+                }
+            };
+            let url = v["url"].as_str().unwrap_or("");
+            if copy {
+                if to_clipboard(url) {
+                    notify("Link copied.");
+                } else {
+                    notify(url);
+                }
+            }
+            if as_json { show(&v) } else { println!("{url}") }
         }
         Command::Pin(t) => {
             client.call("pin", target_params(&t)).await.map_err(rpc)?;

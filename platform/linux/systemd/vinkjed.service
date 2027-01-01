@@ -1,0 +1,18 @@
+[Unit]
+Description=Vinkje file sync
+Documentation=https://github.com/berendkleinhaneveld/vinkje
+After=network-online.target graphical-session-pre.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/vinkjed
+Restart=on-failure
+RestartSec=5
+# The service only needs the user's own files and the network.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=%h
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target
