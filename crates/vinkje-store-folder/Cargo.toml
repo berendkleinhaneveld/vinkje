@@ -24,3 +24,6 @@ vinkje-core.workspace = true
 [dev-dependencies]
 tempfile = "3.27.0"
 tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros"] }
+
+[target."cfg(windows)".dependencies]
+file-id = "0.2.3"

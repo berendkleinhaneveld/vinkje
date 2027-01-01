@@ -29,7 +29,7 @@ pub struct FolderStore {
     root: PathBuf,
 }
 
-fn entry_from(meta: &std::fs::Metadata) -> Option<LocalEntry> {
+fn entry_from(path: &Path, meta: &std::fs::Metadata) -> Option<LocalEntry> {
     let kind = if meta.is_dir() {
         Kind::Folder
     } else if meta.is_file() {
@@ -41,16 +41,30 @@ fn entry_from(meta: &std::fs::Metadata) -> Option<LocalEntry> {
         Ok(after) => after.as_nanos() as i128,
         Err(before) => -(before.duration().as_nanos() as i128),
     };
-    Some(LocalEntry { kind, size: if kind == Kind::File { meta.len() } else { 0 }, mtime_ns: if kind == Kind::File { mtime_ns as i64 } else { 0 }, file_id: file_id(meta), placeholder: false })
+    Some(LocalEntry { kind, size: if kind == Kind::File { meta.len() } else { 0 }, mtime_ns: if kind == Kind::File { mtime_ns as i64 } else { 0 }, file_id: file_id(path, meta), placeholder: false })
 }
 
+/// A number that stays with a file when it is renamed, which is how a
+/// rename is told apart from a delete and a new file. Zero when the
+/// system cannot say.
 #[cfg(unix)]
-fn file_id(meta: &std::fs::Metadata) -> u64 {
+fn file_id(_path: &Path, meta: &std::fs::Metadata) -> u64 {
     std::os::unix::fs::MetadataExt::ino(meta)
 }
 
-#[cfg(not(unix))]
-fn file_id(_meta: &std::fs::Metadata) -> u64 {
+#[cfg(windows)]
+fn file_id(path: &Path, _meta: &std::fs::Metadata) -> u64 {
+    match file_id::get_file_id(path) {
+        Ok(file_id::FileId::LowRes { file_index, .. }) => file_index,
+        // The sync folder is on one volume, so the low half is enough.
+        Ok(file_id::FileId::HighRes { file_id, .. }) => file_id as u64,
+        Ok(file_id::FileId::Inode { inode_number, .. }) => inode_number,
+        Err(_) => 0,
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn file_id(_path: &Path, _meta: &std::fs::Metadata) -> u64 {
     0
 }
 
@@ -145,7 +159,7 @@ impl FolderStore {
                     Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
                     Err(e) => return Err(e),
                 };
-                let Some(entry) = entry_from(&meta) else { continue };
+                let Some(entry) = entry_from(&item.path(), &meta) else { continue };
                 if entry.kind == Kind::Folder {
                     stack.push((item.path(), child_rel.clone()));
                 }
@@ -178,7 +192,7 @@ impl LocalStore for FolderStore {
     async fn stat(&self, path: &str) -> io::Result<Option<LocalEntry>> {
         let real = self.real(path)?;
         blocking(move || match std::fs::symlink_metadata(&real) {
-            Ok(meta) => Ok(entry_from(&meta)),
+            Ok(meta) => Ok(entry_from(&real, &meta)),
             Err(e) if matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => Ok(None),
             Err(e) => Err(e),
         })
@@ -189,7 +203,7 @@ impl LocalStore for FolderStore {
         let real = self.real(path)?;
         blocking(move || {
             std::fs::create_dir_all(&real)?;
-            entry_from(&std::fs::symlink_metadata(&real)?).ok_or_else(|| io::Error::other("not a folder"))
+            entry_from(&real, &std::fs::symlink_metadata(&real)?).ok_or_else(|| io::Error::other("not a folder"))
         })
         .await
     }
@@ -219,7 +233,7 @@ impl LocalStore for FolderStore {
             if let Some(parent) = real.parent() {
                 sync_dir(parent);
             }
-            entry_from(&std::fs::symlink_metadata(&real)?).ok_or_else(|| io::Error::other("not a file"))
+            entry_from(&real, &std::fs::symlink_metadata(&real)?).ok_or_else(|| io::Error::other("not a file"))
         })
         .await
     }
@@ -331,7 +345,6 @@ mod tests {
         s.rename("a.txt", "sub/c.txt").await.unwrap();
         let after = s.stat("sub/c.txt").await.unwrap().unwrap();
         assert_eq!(before, after);
-        #[cfg(unix)]
         assert_ne!(after.file_id, 0);
     }
 
