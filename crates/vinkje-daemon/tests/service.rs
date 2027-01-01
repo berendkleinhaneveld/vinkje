@@ -54,7 +54,8 @@ impl Rig {
     }
 
     async fn add_nextcloud(&self) -> Value {
-        self.call("account.add", json!({"kind": "nextcloud", "server": self.server.nextcloud_url(), "user": NEXTCLOUD_USER, "app_password": NEXTCLOUD_PASSWORD, "mode": "folder"})).await["account"].clone()
+        self.call("account.add", json!({"kind": "nextcloud", "server": self.server.nextcloud_url(), "user": NEXTCLOUD_USER, "app_password": NEXTCLOUD_PASSWORD, "mode": "folder"})).await["account"]
+            .clone()
     }
 }
 
@@ -226,7 +227,8 @@ async fn an_account_in_file_provider_mode_serves_the_extension() {
     r.server.cloud.put("Docs/a.txt", b"hello");
     let account = r.call("account.add", json!({"kind": "dropbox", "refresh_token": REFRESH_TOKEN, "mode": "file_provider"})).await["account"].clone();
     let id = account["id"].as_str().unwrap();
-    until("the first listing is in", async || r.client.call("fp.enumerate", json!({"account": id, "container": "root"})).await.map(|v| !v["items"].as_array().unwrap().is_empty()).unwrap_or(false)).await;
+    until("the first listing is in", async || r.client.call("fp.enumerate", json!({"account": id, "container": "root"})).await.map(|v| !v["items"].as_array().unwrap().is_empty()).unwrap_or(false))
+        .await;
     let top = r.call("fp.enumerate", json!({"account": id, "container": "root"})).await;
     assert_eq!(top["items"][0]["name"], "Docs");
     let docs = r.call("fp.enumerate", json!({"account": id, "container": top["items"][0]["id"]})).await;
@@ -247,6 +249,8 @@ async fn an_account_in_file_provider_mode_serves_the_extension() {
         ch["updated"].as_array().unwrap().iter().any(|i| i["name"] == "c.txt")
     })
     .await;
+    let link = r.call("fp.share_link", json!({"account": id, "id": file["id"]})).await;
+    assert!(link["url"].as_str().unwrap().starts_with("http"), "{link}");
     let err = r.client.call("fp.item", json!({"account": id, "id": "no-such"})).await.unwrap_err();
     assert_eq!(err.code, "no_such_item");
     r.call("fp.delete", json!({"account": id, "id": made["id"]})).await;

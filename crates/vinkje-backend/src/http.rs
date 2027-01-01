@@ -27,11 +27,7 @@ impl From<reqwest::Error> for BackendError {
     fn from(e: reqwest::Error) -> Self {
         // Anything that went wrong on the wire is worth another try. A
         // response that could not be decoded is not.
-        if e.is_decode() || e.is_builder() {
-            BackendError::other(e.to_string())
-        } else {
-            BackendError::transient(e.to_string())
-        }
+        if e.is_decode() || e.is_builder() { BackendError::other(e.to_string()) } else { BackendError::transient(e.to_string()) }
     }
 }
 
@@ -56,12 +52,7 @@ pub async fn check(resp: reqwest::Response) -> Result<reqwest::Response> {
     if status.is_success() {
         return Ok(resp);
     }
-    let retry_after = resp
-        .headers()
-        .get(reqwest::header::RETRY_AFTER)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.trim().parse::<u64>().ok())
-        .map(Duration::from_secs);
+    let retry_after = resp.headers().get(reqwest::header::RETRY_AFTER).and_then(|v| v.to_str().ok()).and_then(|v| v.trim().parse::<u64>().ok()).map(Duration::from_secs);
     let url = resp.url().path().to_string();
     let body = resp.text().await.unwrap_or_default();
     let snippet: String = body.chars().take(300).collect();

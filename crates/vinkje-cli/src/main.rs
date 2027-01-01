@@ -255,7 +255,12 @@ fn to_clipboard(text: &str) -> bool {
 /// started from a file manager's menu, which have no terminal.
 fn notify(text: &str) {
     if cfg!(all(unix, not(target_os = "macos"))) {
-        let _ = std::process::Command::new("notify-send").args(["--app-name=Vinkje", "Vinkje", text]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
+        let _ = std::process::Command::new("notify-send")
+            .args(["--app-name=Vinkje", "Vinkje", text])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
     }
 }
 
@@ -312,7 +317,11 @@ fn print_accounts(status: &Value) {
         println!("{} ({})  {}", a["name"].as_str().unwrap_or(""), a["id"].as_str().unwrap_or(""), phase_words(&a));
         println!("    {}  as {}", a["folder"].as_str().unwrap_or(""), a["user"].as_str().unwrap_or("?"));
         println!("    last synced {}", ago(a["last_sync"].as_i64().unwrap_or(0)));
-        for (key, text) in [("problems", "could not be synced (vinkje problems)"), ("conflicts", "changed in two places (vinkje conflicts)"), ("waiting_folders", "new large folders wait for an answer (vinkje tree)")] {
+        for (key, text) in [
+            ("problems", "could not be synced (vinkje problems)"),
+            ("conflicts", "changed in two places (vinkje conflicts)"),
+            ("waiting_folders", "new large folders wait for an answer (vinkje tree)"),
+        ] {
             if let Some(n) = a[key].as_u64().filter(|n| *n > 0) {
                 println!("    {n} {text}");
             }
@@ -526,7 +535,13 @@ async fn run(cli: Cli) -> Result<(), String> {
                 show(&v)
             } else {
                 for a in v["items"].as_array().cloned().unwrap_or_default() {
-                    println!("{:>16}  {:<12} {}  {}", ago(a["time"].as_i64().unwrap_or(0)), a["kind"].as_str().unwrap_or(""), a["local_path"].as_str().unwrap_or(""), a["detail"].as_str().unwrap_or(""));
+                    println!(
+                        "{:>16}  {:<12} {}  {}",
+                        ago(a["time"].as_i64().unwrap_or(0)),
+                        a["kind"].as_str().unwrap_or(""),
+                        a["local_path"].as_str().unwrap_or(""),
+                        a["detail"].as_str().unwrap_or("")
+                    );
                 }
             }
         }

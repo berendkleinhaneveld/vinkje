@@ -41,13 +41,7 @@ fn entry_from(meta: &std::fs::Metadata) -> Option<LocalEntry> {
         Ok(after) => after.as_nanos() as i128,
         Err(before) => -(before.duration().as_nanos() as i128),
     };
-    Some(LocalEntry {
-        kind,
-        size: if kind == Kind::File { meta.len() } else { 0 },
-        mtime_ns: if kind == Kind::File { mtime_ns as i64 } else { 0 },
-        file_id: file_id(meta),
-        placeholder: false,
-    })
+    Some(LocalEntry { kind, size: if kind == Kind::File { meta.len() } else { 0 }, mtime_ns: if kind == Kind::File { mtime_ns as i64 } else { 0 }, file_id: file_id(meta), placeholder: false })
 }
 
 #[cfg(unix)]
@@ -94,10 +88,7 @@ impl FolderStore {
         if self.root.join(MARKER).is_file() {
             Ok(())
         } else {
-            Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                format!("{} is not available as a Vinkje folder: its marker file {MARKER} is missing", self.root.display()),
-            ))
+            Err(io::Error::new(io::ErrorKind::NotFound, format!("{} is not available as a Vinkje folder: its marker file {MARKER} is missing", self.root.display())))
         }
     }
 

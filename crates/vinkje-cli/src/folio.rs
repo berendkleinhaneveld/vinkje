@@ -39,7 +39,11 @@ const ICON: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 2
 "##;
 
 fn plugin_dir() -> Result<PathBuf, String> {
-    let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share"))).ok_or("cannot find your home folder")?;
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        .ok_or("cannot find your home folder")?;
     Ok(data.join("folio/plugins/vinkje"))
 }
 
@@ -91,10 +95,10 @@ async fn install(client: &Client) -> Result<PathBuf, String> {
 /// Rewrites the manifest after the accounts changed, where the plugin is
 /// installed.
 pub async fn refresh_if_installed(client: &Client) {
-    if plugin_dir().map(|d| d.join("manifest.json").is_file()).unwrap_or(false) {
-        if let Err(e) = install(client).await {
-            eprintln!("vinkje: the Folio plugin could not be updated: {e}");
-        }
+    if plugin_dir().map(|d| d.join("manifest.json").is_file()).unwrap_or(false)
+        && let Err(e) = install(client).await
+    {
+        eprintln!("vinkje: the Folio plugin could not be updated: {e}");
     }
 }
 
@@ -177,12 +181,11 @@ pub async fn run(cmd: FolioCommand) -> Result<(), String> {
                         if !word.is_empty() {
                             rows.push(json!(["Vinkje", word]));
                         }
-                        if v["state"] == "error" {
-                            if let Ok(p) = client.call("problems", json!({"account": v["account"]})).await {
-                                if let Some(hit) = p["items"].as_array().and_then(|items| items.iter().find(|i| i["path"] == v["path"])) {
-                                    rows.push(json!(["Problem", hit["message"]]));
-                                }
-                            }
+                        if v["state"] == "error"
+                            && let Ok(p) = client.call("problems", json!({"account": v["account"]})).await
+                            && let Some(hit) = p["items"].as_array().and_then(|items| items.iter().find(|i| i["path"] == v["path"]))
+                        {
+                            rows.push(json!(["Problem", hit["message"]]));
                         }
                         rows
                     }

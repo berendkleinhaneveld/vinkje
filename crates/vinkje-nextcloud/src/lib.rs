@@ -15,10 +15,7 @@ use async_trait::async_trait;
 use reqwest::Method;
 use vinkje_backend::hash::{HashKind, hash_file};
 use vinkje_backend::http::{self, Auth, Limits, encode_path};
-use vinkje_backend::{
-    AccountInfo, Backend, BackendError, Capabilities, Change, ChangeSet, ErrorKind, Kind, Progress, RemoteId, RemoteIndex, RemoteItem,
-    Result, child_path,
-};
+use vinkje_backend::{AccountInfo, Backend, BackendError, Capabilities, Change, ChangeSet, ErrorKind, Kind, Progress, RemoteId, RemoteIndex, RemoteItem, Result, child_path};
 
 /// Files up to this size go up in one request.
 const CHUNK_THRESHOLD: u64 = 50 * 1024 * 1024;
@@ -96,10 +93,9 @@ impl Nextcloud {
     /// The first entry is always the item itself.
     async fn list(&self, path: &str, depth: u8, parent_of_self: &RemoteId) -> Result<Vec<RemoteItem>> {
         let url = self.url(path);
-        let resp = http::send("PROPFIND", &self.auth, || async {
-            Ok(self.http.request(propfind(), &url).header("Depth", depth.to_string()).header("Content-Type", "application/xml").body(PROPFIND_BODY))
-        })
-        .await?;
+        let resp =
+            http::send("PROPFIND", &self.auth, || async { Ok(self.http.request(propfind(), &url).header("Depth", depth.to_string()).header("Content-Type", "application/xml").body(PROPFIND_BODY)) })
+                .await?;
         let body = resp.text().await?;
         let entries = xml::parse_multistatus(&body)?;
         let mut out = Vec::with_capacity(entries.len());
@@ -123,14 +119,8 @@ impl Nextcloud {
     }
 
     async fn upload_chunked(&self, url: &str, src: &Path, size: u64, mtime: i64, if_match: Option<&str>, progress: &Progress) -> Result<()> {
-        let session = format!(
-            "{}/remote.php/dav/uploads/{}/vinkje-{:032x}",
-            self.config.server,
-            http::encode_segment(&self.config.user),
-            rand::random::<u128>()
-        );
-        http::send("MKCOL upload", &self.auth, || async { Ok(self.http.request(Method::from_bytes(b"MKCOL").expect("valid"), &session).header("Destination", url)) })
-            .await?;
+        let session = format!("{}/remote.php/dav/uploads/{}/vinkje-{:032x}", self.config.server, http::encode_segment(&self.config.user), rand::random::<u128>());
+        http::send("MKCOL upload", &self.auth, || async { Ok(self.http.request(Method::from_bytes(b"MKCOL").expect("valid"), &session).header("Destination", url)) }).await?;
         let outcome = async {
             let mut offset = 0u64;
             let mut n = 1u32;
@@ -302,16 +292,7 @@ impl Backend for Nextcloud {
         Ok(())
     }
 
-    async fn upload(
-        &self,
-        parent: &RemoteId,
-        name: &str,
-        src: &Path,
-        mtime: i64,
-        replace: Option<&RemoteItem>,
-        index: &dyn RemoteIndex,
-        progress: Progress,
-    ) -> Result<RemoteItem> {
+    async fn upload(&self, parent: &RemoteId, name: &str, src: &Path, mtime: i64, replace: Option<&RemoteItem>, index: &dyn RemoteIndex, progress: Progress) -> Result<RemoteItem> {
         let root = self.root().await?;
         let path = child_path(index, &root, parent, name)?;
         let url = self.url(&path);
@@ -326,13 +307,7 @@ impl Backend for Nextcloud {
             let checksum = hash_file(HashKind::Sha1, src).await?;
             http::send("PUT", &self.auth, || async {
                 let body = http::file_body(src, 0, size, &self.limits, &progress).await?;
-                let mut req = self
-                    .http
-                    .put(&url)
-                    .header("X-OC-Mtime", mtime.to_string())
-                    .header("OC-Checksum", format!("SHA1:{}", checksum.hex))
-                    .header("Content-Length", size.to_string())
-                    .body(body);
+                let mut req = self.http.put(&url).header("X-OC-Mtime", mtime.to_string()).header("OC-Checksum", format!("SHA1:{}", checksum.hex)).header("Content-Length", size.to_string()).body(body);
                 req = match if_match {
                     Some(etag) => req.header("If-Match", format!("\"{etag}\"")),
                     None => req.header("If-None-Match", "*"),
@@ -370,10 +345,7 @@ impl Backend for Nextcloud {
         let from = self.url(&self.path_of(index, item)?);
         let to_path = child_path(index, &root, new_parent, new_name)?;
         let to = self.url(&to_path);
-        http::send("MOVE", &self.auth, || async {
-            Ok(self.http.request(Method::from_bytes(b"MOVE").expect("valid"), &from).header("Destination", &to).header("Overwrite", "F"))
-        })
-        .await?;
+        http::send("MOVE", &self.auth, || async { Ok(self.http.request(Method::from_bytes(b"MOVE").expect("valid"), &from).header("Destination", &to).header("Overwrite", "F")) }).await?;
         let mut moved = self.stat(&to_path, new_parent).await?;
         moved.parent = new_parent.clone();
         Ok(moved)

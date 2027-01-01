@@ -215,12 +215,7 @@ async fn suite(r: &Rig, link: Option<(&str, &str)>) {
 #[tokio::test(flavor = "multi_thread")]
 async fn nextcloud() {
     let server = MockServer::start().await;
-    let config = vinkje_nextcloud::NextcloudConfig {
-        server: server.nextcloud_url(),
-        user: NEXTCLOUD_USER.into(),
-        app_password: NEXTCLOUD_PASSWORD.into(),
-        remote_root: String::new(),
-    };
+    let config = vinkje_nextcloud::NextcloudConfig { server: server.nextcloud_url(), user: NEXTCLOUD_USER.into(), app_password: NEXTCLOUD_PASSWORD.into(), remote_root: String::new() };
     let backend = vinkje_nextcloud::Nextcloud::new(config, Limits::default()).with_chunking(100_000, 70_000);
     let r = Rig::new(server, Arc::new(backend));
     suite(&r, None).await;
@@ -234,12 +229,7 @@ async fn nextcloud() {
 #[tokio::test(flavor = "multi_thread")]
 async fn nextcloud_does_not_walk_deselected_folders() {
     let server = MockServer::start().await;
-    let config = vinkje_nextcloud::NextcloudConfig {
-        server: server.nextcloud_url(),
-        user: NEXTCLOUD_USER.into(),
-        app_password: NEXTCLOUD_PASSWORD.into(),
-        remote_root: String::new(),
-    };
+    let config = vinkje_nextcloud::NextcloudConfig { server: server.nextcloud_url(), user: NEXTCLOUD_USER.into(), app_password: NEXTCLOUD_PASSWORD.into(), remote_root: String::new() };
     let r = Rig::new(server, Arc::new(vinkje_nextcloud::Nextcloud::new(config, Limits::default())));
     for i in 0..20 {
         r.server.cloud.put(&format!("Archive/year{i}/file.txt"), b"x");
@@ -262,12 +252,7 @@ async fn nextcloud_subfolder_as_root() {
     let server = MockServer::start().await;
     server.cloud.put("Outside/o.txt", b"o");
     server.cloud.put("Synced Folder/in.txt", b"i");
-    let config = vinkje_nextcloud::NextcloudConfig {
-        server: server.nextcloud_url(),
-        user: NEXTCLOUD_USER.into(),
-        app_password: NEXTCLOUD_PASSWORD.into(),
-        remote_root: "/Synced Folder/".into(),
-    };
+    let config = vinkje_nextcloud::NextcloudConfig { server: server.nextcloud_url(), user: NEXTCLOUD_USER.into(), app_password: NEXTCLOUD_PASSWORD.into(), remote_root: "/Synced Folder/".into() };
     let r = Rig::new(server, Arc::new(vinkje_nextcloud::Nextcloud::new(config, Limits::default())));
     r.write("up.txt", b"u");
     r.settle().await;
@@ -318,12 +303,8 @@ async fn dropbox() {
 #[tokio::test(flavor = "multi_thread")]
 async fn google_drive() {
     let server = MockServer::start().await;
-    let endpoints = vinkje_gdrive::Endpoints {
-        api: format!("{}/gd/api", server.base),
-        upload: format!("{}/gd/upload", server.base),
-        authorize: format!("{}/authorize", server.base),
-        token: server.token_url(),
-    };
+    let endpoints =
+        vinkje_gdrive::Endpoints { api: format!("{}/gd/api", server.base), upload: format!("{}/gd/upload", server.base), authorize: format!("{}/authorize", server.base), token: server.token_url() };
     let backend = vinkje_gdrive::GoogleDrive::new(tokens(&server, &endpoints.authorize), endpoints, Limits::default(), None).with_chunking(100_000, 70_000);
     let r = Rig::new(server, Arc::new(backend));
     // The mock stores a Google Doc under its Drive name. Locally it gets

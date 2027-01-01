@@ -97,9 +97,7 @@ pub fn hash_reader(kind: HashKind, mut r: impl Read) -> std::io::Result<ContentH
 
 pub async fn hash_file(kind: HashKind, path: &Path) -> std::io::Result<ContentHash> {
     let path = path.to_owned();
-    tokio::task::spawn_blocking(move || hash_reader(kind, std::fs::File::open(path)?))
-        .await
-        .map_err(std::io::Error::other)?
+    tokio::task::spawn_blocking(move || hash_reader(kind, std::fs::File::open(path)?)).await.map_err(std::io::Error::other)?
 }
 
 #[cfg(test)]
@@ -110,19 +108,13 @@ mod tests {
     fn known_vectors() {
         assert_eq!(hash_reader(HashKind::Md5, &b"abc"[..]).unwrap().hex, "900150983cd24fb0d6963f7d28e17f72");
         assert_eq!(hash_reader(HashKind::Sha1, &b"abc"[..]).unwrap().hex, "a9993e364706816aba3e25717850c26c9cd0d89d");
-        assert_eq!(
-            hash_reader(HashKind::Sha256, &b"abc"[..]).unwrap().hex,
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
+        assert_eq!(hash_reader(HashKind::Sha256, &b"abc"[..]).unwrap().hex, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     }
 
     #[test]
     fn dropbox_hash_is_hash_of_block_hashes() {
         // An empty file hashes to SHA-256 of nothing.
-        assert_eq!(
-            hash_reader(HashKind::Dropbox, &b""[..]).unwrap().hex,
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-        );
+        assert_eq!(hash_reader(HashKind::Dropbox, &b""[..]).unwrap().hex, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
         // One short block: SHA-256 of the block's SHA-256.
         let inner = sha2::Sha256::digest(b"abc");
         let expect = hex::encode(sha2::Sha256::digest(inner));

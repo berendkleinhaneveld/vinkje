@@ -141,16 +141,7 @@ pub struct Engine {
 }
 
 fn entry(path: &str, l: &LocalEntry, r: &RemoteItem) -> SyncedEntry {
-    SyncedEntry {
-        path: path.to_string(),
-        kind: r.kind,
-        remote_id: r.id.clone(),
-        rev: r.rev.clone(),
-        size: l.size,
-        mtime_ns: l.mtime_ns,
-        file_id: l.file_id,
-        hydrated: !l.placeholder,
-    }
+    SyncedEntry { path: path.to_string(), kind: r.kind, remote_id: r.id.clone(), rev: r.rev.clone(), size: l.size, mtime_ns: l.mtime_ns, file_id: l.file_id, hydrated: !l.placeholder }
 }
 
 /// The content of the small file that stands in for a document without
@@ -171,8 +162,7 @@ fn invalid_local_name(name: &str) -> Option<&'static str> {
     if cfg!(windows) {
         let bad_char = name.chars().any(|c| matches!(c, '<' | '>' | ':' | '"' | '\\' | '|' | '?' | '*') || (c as u32) < 32);
         let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
-        let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-            || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit());
+        let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || (stem.len() == 4 && (stem.starts_with("COM") || stem.starts_with("LPT")) && stem.as_bytes()[3].is_ascii_digit());
         if bad_char || reserved || name.ends_with('.') || name.ends_with(' ') {
             return Some("Windows cannot hold a file with this name.");
         }
@@ -321,11 +311,11 @@ impl Engine {
         for folder in &top {
             if seen.insert(folder.id.0.clone()) {
                 dirty = true;
-                if let (false, Some(limit)) = (first_time, self.opts.big_folder_bytes) {
-                    if self.subtree_size(&folder.id)? > limit {
-                        pending.insert(folder.id.clone());
-                        self.db.add_activity("waiting", &folder.name, "A new large folder waits for your choice before it syncs.")?;
-                    }
+                if let (false, Some(limit)) = (first_time, self.opts.big_folder_bytes)
+                    && self.subtree_size(&folder.id)? > limit
+                {
+                    pending.insert(folder.id.clone());
+                    self.db.add_activity("waiting", &folder.name, "A new large folder waits for your choice before it syncs.")?;
                 }
             }
         }
@@ -738,12 +728,16 @@ impl Engine {
     }
 
     async fn resolve_conflict(&self, p: &str, local: &LocalEntry, remote: Option<&RemoteItem>) -> Result<()> {
-        if let Some(r) = remote {
-            if local.kind == Kind::File && r.kind == Kind::File && r.link.is_none() && !local.placeholder && self.same_content(p, local, r).await? {
-                // Both sides ended up with the same bytes: nothing to keep twice.
-                self.db.commit_synced(&entry(p, local, r), None)?;
-                return Ok(());
-            }
+        if let Some(r) = remote
+            && local.kind == Kind::File
+            && r.kind == Kind::File
+            && r.link.is_none()
+            && !local.placeholder
+            && self.same_content(p, local, r).await?
+        {
+            // Both sides ended up with the same bytes: nothing to keep twice.
+            self.db.commit_synced(&entry(p, local, r), None)?;
+            return Ok(());
         }
         if self.store.stat(p).await?.as_ref() != Some(local) {
             return Err(Error::Changed);
@@ -956,9 +950,7 @@ impl Engine {
         let local = self.store.scan(&self.opts.ignore).await?;
         let synced = self.db.synced_tree()?;
         if let Some(bad) = first_unsynced(&local, &synced, p) {
-            return Err(Error::Refused(format!(
-                "{bad} has changes that are not on the server yet. Let Vinkje finish syncing, then deselect again."
-            )));
+            return Err(Error::Refused(format!("{bad} has changes that are not on the server yet. Let Vinkje finish syncing, then deselect again.")));
         }
         Ok(())
     }

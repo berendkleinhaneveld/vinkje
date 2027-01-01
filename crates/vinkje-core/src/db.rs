@@ -265,9 +265,7 @@ impl Db {
             }
             SCHEMA_VERSION => {}
             other => {
-                return Err(DbError::Corrupt(format!(
-                    "the state database is version {other}, and this Vinkje understands version {SCHEMA_VERSION}"
-                )));
+                return Err(DbError::Corrupt(format!("the state database is version {other}, and this Vinkje understands version {SCHEMA_VERSION}")));
             }
         }
         let db = Db { conn: Mutex::new(conn), excluded: RwLock::new(HashSet::new()) };
@@ -406,9 +404,7 @@ impl Db {
 
     pub fn remote_get(&self, id: &RemoteId) -> Result<Option<RemoteItem>> {
         let conn = self.conn();
-        Ok(conn
-            .query_row(&format!("SELECT {REMOTE_COLS} FROM remote WHERE id = ?1"), params![id.0], remote_from_row)
-            .optional()?)
+        Ok(conn.query_row(&format!("SELECT {REMOTE_COLS} FROM remote WHERE id = ?1"), params![id.0], remote_from_row).optional()?)
     }
 
     pub fn remote_children(&self, parent: &RemoteId) -> Result<Vec<RemoteItem>> {
@@ -487,13 +483,7 @@ impl Db {
 
     pub fn synced_get(&self, path: &str) -> Result<Option<SyncedEntry>> {
         let conn = self.conn();
-        Ok(conn
-            .query_row(
-                "SELECT path, kind, remote_id, rev, size, mtime_ns, file_id, hydrated FROM synced WHERE path = ?1",
-                params![path],
-                synced_from_row,
-            )
-            .optional()?)
+        Ok(conn.query_row("SELECT path, kind, remote_id, rev, size, mtime_ns, file_id, hydrated FROM synced WHERE path = ?1", params![path], synced_from_row).optional()?)
     }
 
     pub fn synced_count(&self) -> Result<u64> {
@@ -503,11 +493,7 @@ impl Db {
     /// Whether anything at or below `path` has been synced.
     pub fn synced_any_under(&self, path: &str) -> Result<bool> {
         let (lo, hi) = path::below_range(path);
-        let n: i64 = self.conn().query_row(
-            "SELECT EXISTS(SELECT 1 FROM synced WHERE path = ?1 OR (path >= ?2 AND path < ?3))",
-            params![path, lo, hi],
-            |r| r.get(0),
-        )?;
+        let n: i64 = self.conn().query_row("SELECT EXISTS(SELECT 1 FROM synced WHERE path = ?1 OR (path >= ?2 AND path < ?3))", params![path, lo, hi], |r| r.get(0))?;
         Ok(n != 0)
     }
 
@@ -523,16 +509,7 @@ impl Db {
             "INSERT INTO synced (path, kind, remote_id, rev, size, mtime_ns, file_id, hydrated)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT(path) DO UPDATE SET kind=?2, remote_id=?3, rev=?4, size=?5, mtime_ns=?6, file_id=?7, hydrated=?8",
-            params![
-                entry.path,
-                kind_to_int(entry.kind),
-                entry.remote_id.0,
-                entry.rev,
-                entry.size as i64,
-                entry.mtime_ns,
-                entry.file_id as i64,
-                entry.hydrated as i64
-            ],
+            params![entry.path, kind_to_int(entry.kind), entry.remote_id.0, entry.rev, entry.size as i64, entry.mtime_ns, entry.file_id as i64, entry.hydrated as i64],
         )?;
         tx.commit()?;
         Ok(())
@@ -563,10 +540,7 @@ impl Db {
         // Anything recorded at the target is stale by definition.
         let (tlo, thi) = path::below_range(to);
         tx.execute("DELETE FROM synced WHERE path = ?1 OR (path >= ?2 AND path < ?3)", params![to, tlo, thi])?;
-        tx.execute(
-            "UPDATE synced SET path = ?2 || substr(path, length(?1) + 1) WHERE path = ?1 OR (path >= ?3 AND path < ?4)",
-            params![from, to, lo, hi],
-        )?;
+        tx.execute("UPDATE synced SET path = ?2 || substr(path, length(?1) + 1) WHERE path = ?1 OR (path >= ?3 AND path < ?4)", params![from, to, lo, hi])?;
         if let Some(item) = remote {
             let generation: i64 = meta_get_tx(&tx, "gen")?.and_then(|v| v.parse().ok()).unwrap_or(0);
             upsert_remote_tx(&tx, item, generation)?;
@@ -590,9 +564,7 @@ impl Db {
     pub fn activity(&self, limit: u32) -> Result<Vec<Activity>> {
         let conn = self.conn();
         let mut stmt = conn.prepare("SELECT id, time, kind, path, detail FROM activity ORDER BY id DESC LIMIT ?1")?;
-        let rows = stmt.query_map(params![limit], |r| {
-            Ok(Activity { id: r.get(0)?, time: r.get(1)?, kind: r.get(2)?, path: r.get(3)?, detail: r.get(4)? })
-        })?;
+        let rows = stmt.query_map(params![limit], |r| Ok(Activity { id: r.get(0)?, time: r.get(1)?, kind: r.get(2)?, path: r.get(3)?, detail: r.get(4)? }))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -647,9 +619,7 @@ impl Db {
              WHERE l.seq > ?1 AND l.seq = (SELECT max(seq) FROM remote_log WHERE id = l.id)
              ORDER BY l.seq LIMIT ?2",
         )?;
-        let rows = stmt.query_map(params![seq, limit], |r| {
-            Ok(LogEntry { seq: r.get(0)?, id: RemoteId(r.get(1)?), deleted: r.get::<_, i64>(2)? != 0 })
-        })?;
+        let rows = stmt.query_map(params![seq, limit], |r| Ok(LogEntry { seq: r.get(0)?, id: RemoteId(r.get(1)?), deleted: r.get::<_, i64>(2)? != 0 }))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
@@ -709,11 +679,7 @@ impl RemoteIndex for Db {
         let mut found = None;
         for part in path.split('/').filter(|p| !p.is_empty()) {
             let kids = self.remote_children(&at).ok()?;
-            let hit = kids
-                .iter()
-                .find(|k| k.name == part)
-                .or_else(|| if case_insensitive { kids.iter().find(|k| k.name.to_lowercase() == part.to_lowercase()) } else { None })?
-                .clone();
+            let hit = kids.iter().find(|k| k.name == part).or_else(|| if case_insensitive { kids.iter().find(|k| k.name.to_lowercase() == part.to_lowercase()) } else { None })?.clone();
             at = hit.id.clone();
             found = Some(hit);
         }
@@ -778,11 +744,9 @@ mod tests {
         })
         .unwrap();
         // A new listing in two pages. Nothing is swept before the last page.
-        db.apply_changes(&ChangeSet { changes: vec![Change::Upsert(item("b", "root", "stays", Kind::File))], cursor: "2".into(), reset: true, more: true })
-            .unwrap();
+        db.apply_changes(&ChangeSet { changes: vec![Change::Upsert(item("b", "root", "stays", Kind::File))], cursor: "2".into(), reset: true, more: true }).unwrap();
         assert_eq!(db.remote_count().unwrap(), 2);
-        db.apply_changes(&ChangeSet { changes: vec![Change::Upsert(item("c", "root", "new", Kind::File))], cursor: "3".into(), reset: false, more: false })
-            .unwrap();
+        db.apply_changes(&ChangeSet { changes: vec![Change::Upsert(item("c", "root", "new", Kind::File))], cursor: "3".into(), reset: false, more: false }).unwrap();
         let (tree, _) = db.remote_tree().unwrap();
         assert_eq!(tree.keys().cloned().collect::<Vec<_>>(), vec!["new", "stays"]);
     }
@@ -795,11 +759,7 @@ mod tests {
         let (tree, dups) = db.remote_tree().unwrap();
         assert_eq!(tree["same"].id.0, "1");
         assert_eq!(dups.len(), 1);
-        db.commit_synced(
-            &SyncedEntry { path: "same".into(), kind: Kind::File, remote_id: RemoteId::new("2"), rev: "1".into(), size: 3, mtime_ns: 0, file_id: 0, hydrated: true },
-            None,
-        )
-        .unwrap();
+        db.commit_synced(&SyncedEntry { path: "same".into(), kind: Kind::File, remote_id: RemoteId::new("2"), rev: "1".into(), size: 3, mtime_ns: 0, file_id: 0, hydrated: true }, None).unwrap();
         let (tree, _) = db.remote_tree().unwrap();
         assert_eq!(tree["same"].id.0, "2");
     }
@@ -808,11 +768,7 @@ mod tests {
     fn synced_entries_move_and_vanish_by_prefix() {
         let db = db();
         for p in ["a", "a/b", "a/b/c.txt", "a b", "ab"] {
-            db.commit_synced(
-                &SyncedEntry { path: p.into(), kind: Kind::File, remote_id: RemoteId::new(p), rev: "1".into(), size: 0, mtime_ns: 0, file_id: 0, hydrated: true },
-                None,
-            )
-            .unwrap();
+            db.commit_synced(&SyncedEntry { path: p.into(), kind: Kind::File, remote_id: RemoteId::new(p), rev: "1".into(), size: 0, mtime_ns: 0, file_id: 0, hydrated: true }, None).unwrap();
         }
         db.move_synced("a", "z/é", None).unwrap();
         let keys: Vec<String> = db.synced_tree().unwrap().into_keys().collect();

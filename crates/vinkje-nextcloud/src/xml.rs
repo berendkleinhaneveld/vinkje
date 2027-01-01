@@ -26,12 +26,13 @@ fn percent_decode(s: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Some(b) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                out.push(b);
-                i += 3;
-                continue;
-            }
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Some(b) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())
+        {
+            out.push(b);
+            i += 3;
+            continue;
         }
         out.push(bytes[i]);
         i += 1;
@@ -120,10 +121,10 @@ pub fn parse_multistatus(body: &str) -> Result<Vec<Entry>> {
                 text.clear();
             }
             Event::Empty(e) => {
-                if e.local_name().as_ref() == "collection" {
-                    if let Some(p) = propstat.as_mut() {
-                        p.is_folder = true;
-                    }
+                if e.local_name().as_ref() == "collection"
+                    && let Some(p) = propstat.as_mut()
+                {
+                    p.is_folder = true;
                 }
             }
             Event::Text(t) => text.push_str(&t.xml10_content()),
@@ -148,10 +149,10 @@ pub fn parse_multistatus(body: &str) -> Result<Vec<Entry>> {
                 let value = text.trim().to_string();
                 match name.as_str() {
                     "href" if field == "href" => {
-                        if let Some(c) = current.as_mut() {
-                            if c.href.is_empty() {
-                                c.href = value;
-                            }
+                        if let Some(c) = current.as_mut()
+                            && c.href.is_empty()
+                        {
+                            c.href = value;
                         }
                     }
                     "status" => propstat_ok = value.contains(" 200"),
@@ -180,22 +181,22 @@ pub fn parse_multistatus(body: &str) -> Result<Vec<Entry>> {
                         }
                     }
                     _ => {
-                        if let Some(p) = propstat.as_mut() {
-                            if field == name {
-                                match name.as_str() {
-                                    "getetag" => p.etag = value,
-                                    "getlastmodified" => p.last_modified = value,
-                                    "getcontentlength" => p.content_length = value.parse().ok(),
-                                    "fileid" => p.file_id = value,
-                                    "size" => p.size = value.parse().ok(),
-                                    "checksum" => {
-                                        if !p.checksums.is_empty() {
-                                            p.checksums.push(' ');
-                                        }
-                                        p.checksums.push_str(&value);
+                        if let Some(p) = propstat.as_mut()
+                            && field == name
+                        {
+                            match name.as_str() {
+                                "getetag" => p.etag = value,
+                                "getlastmodified" => p.last_modified = value,
+                                "getcontentlength" => p.content_length = value.parse().ok(),
+                                "fileid" => p.file_id = value,
+                                "size" => p.size = value.parse().ok(),
+                                "checksum" => {
+                                    if !p.checksums.is_empty() {
+                                        p.checksums.push(' ');
                                     }
-                                    _ => {}
+                                    p.checksums.push_str(&value);
                                 }
+                                _ => {}
                             }
                         }
                     }

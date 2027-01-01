@@ -82,8 +82,8 @@ impl Account {
             let db = Arc::new(Db::open(db_file).map_err(|e| format!("the state database cannot be opened: {e}"))?);
             match cfg.mode {
                 Mode::Folder => {
-                    let store = if create { FolderStore::create(&cfg.folder) } else { FolderStore::open(&cfg.folder) }
-                        .map_err(|e| format!("The sync folder {} cannot be used: {e}", cfg.folder.display()))?;
+                    let store =
+                        if create { FolderStore::create(&cfg.folder) } else { FolderStore::open(&cfg.folder) }.map_err(|e| format!("The sync folder {} cannot be used: {e}", cfg.folder.display()))?;
                     Ok((Arc::new(Engine::new(db, backend, Arc::new(store), opts)), None))
                 }
                 Mode::FileProvider => {
@@ -192,7 +192,10 @@ async fn run(account: Arc<Account>, poll: Duration) {
     let mut stop = account.stop.subscribe();
     let mut paused = account.paused.subscribe();
     let mut watcher = match (&account.fp, account.cfg.mode) {
-        (None, Mode::Folder) => FolderStore::open(&account.cfg.folder).and_then(|s| s.watch(engine.options().ignore.clone())).map_err(|e| tracing::warn!("{}: changes in the folder are only noticed by the periodic check: {e}", account.cfg.id)).ok(),
+        (None, Mode::Folder) => FolderStore::open(&account.cfg.folder)
+            .and_then(|s| s.watch(engine.options().ignore.clone()))
+            .map_err(|e| tracing::warn!("{}: changes in the folder are only noticed by the periodic check: {e}", account.cfg.id))
+            .ok(),
         _ => None,
     };
     let mut failures = 0u32;

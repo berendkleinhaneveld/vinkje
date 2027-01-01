@@ -52,10 +52,7 @@ async fn first_sync_merges_both_sides() {
     r.local.write("Photos/p.jpg", b"local p");
     let report = r.sync().await;
     assert_eq!((report.downloaded, report.uploaded), (1, 1));
-    assert_eq!(
-        r.local.snapshot(),
-        tree(&[("Docs", None), ("Docs/a.txt", Some("remote a")), ("Empty", None), ("Photos", None), ("Photos/p.jpg", Some("local p"))])
-    );
+    assert_eq!(r.local.snapshot(), tree(&[("Docs", None), ("Docs/a.txt", Some("remote a")), ("Empty", None), ("Photos", None), ("Photos/p.jpg", Some("local p"))]));
     r.settle().await;
     assert_eq!(r.engine.status("Docs/a.txt"), PathState::Synced);
     assert_eq!(r.engine.status(""), PathState::Synced);
@@ -195,10 +192,7 @@ async fn deselecting_removes_the_local_copy_and_nothing_on_the_server() {
     assert_eq!(r.engine.status("Big/video.mp4"), PathState::Excluded);
 
     let top = r.engine.tree("").await.unwrap();
-    assert_eq!(top.iter().map(|n| (n.name.as_str(), n.selection.clone(), n.size)).collect::<Vec<_>>(), vec![
-        ("Big", Selection::Excluded, 6),
-        ("Small", Selection::Included, 1)
-    ]);
+    assert_eq!(top.iter().map(|n| (n.name.as_str(), n.selection.clone(), n.size)).collect::<Vec<_>>(), vec![("Big", Selection::Excluded, 6), ("Small", Selection::Included, 1)]);
 
     // Select only Big/Sub: Big becomes partial, and the video stays away.
     r.engine.set_selected("Big/Sub", true).await.unwrap();
@@ -208,10 +202,7 @@ async fn deselecting_removes_the_local_copy_and_nothing_on_the_server() {
     let top = r.engine.tree("").await.unwrap();
     assert_eq!(top[0].selection, Selection::Partial);
     let big = r.engine.tree("Big").await.unwrap();
-    assert_eq!(big.iter().map(|n| (n.name.as_str(), n.selection.clone())).collect::<Vec<_>>(), vec![
-        ("Sub", Selection::Included),
-        ("video.mp4", Selection::Excluded)
-    ]);
+    assert_eq!(big.iter().map(|n| (n.name.as_str(), n.selection.clone())).collect::<Vec<_>>(), vec![("Sub", Selection::Included), ("video.mp4", Selection::Excluded)]);
 
     r.engine.set_selected("Big", true).await.unwrap();
     r.settle().await;
@@ -458,11 +449,11 @@ async fn random_edits_on_both_sides_always_converge() {
                 r.remote.fail_at(&[n, n + 2]);
                 let _ = r.engine.sync_once().await;
             }
-            if rng.below(2) == 0 {
-                if let Ok(report) = r.engine.sync_once().await {
-                    conflicts += report.conflicts;
-                    moves += report.moved;
-                }
+            if rng.below(2) == 0
+                && let Ok(report) = r.engine.sync_once().await
+            {
+                conflicts += report.conflicts;
+                moves += report.moved;
             }
         }
         r.remote.fail_at(&[]);

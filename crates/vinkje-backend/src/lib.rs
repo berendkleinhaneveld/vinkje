@@ -219,26 +219,11 @@ pub trait Backend: Send + Sync {
     /// Uploads `src` as `name` in `parent`. With `replace`, the upload
     /// overwrites that item and fails with `Conflict` if it changed on the
     /// server since the given revision.
-    async fn upload(
-        &self,
-        parent: &RemoteId,
-        name: &str,
-        src: &Path,
-        mtime: i64,
-        replace: Option<&RemoteItem>,
-        index: &dyn RemoteIndex,
-        progress: Progress,
-    ) -> Result<RemoteItem>;
+    async fn upload(&self, parent: &RemoteId, name: &str, src: &Path, mtime: i64, replace: Option<&RemoteItem>, index: &dyn RemoteIndex, progress: Progress) -> Result<RemoteItem>;
 
     async fn create_folder(&self, parent: &RemoteId, name: &str, index: &dyn RemoteIndex) -> Result<RemoteItem>;
 
-    async fn move_item(
-        &self,
-        item: &RemoteItem,
-        new_parent: &RemoteId,
-        new_name: &str,
-        index: &dyn RemoteIndex,
-    ) -> Result<RemoteItem>;
+    async fn move_item(&self, item: &RemoteItem, new_parent: &RemoteId, new_name: &str, index: &dyn RemoteIndex) -> Result<RemoteItem>;
 
     /// Deletes the item, into the service's trash where it has one.
     async fn delete(&self, item: &RemoteItem, index: &dyn RemoteIndex) -> Result<()>;
@@ -251,8 +236,6 @@ pub fn child_path(index: &dyn RemoteIndex, root: &RemoteId, parent: &RemoteId, n
     if parent == root {
         return Ok(name.to_string());
     }
-    let base = index
-        .path_of(parent)
-        .ok_or_else(|| BackendError::not_found(format!("unknown parent folder {parent}")))?;
+    let base = index.path_of(parent).ok_or_else(|| BackendError::not_found(format!("unknown parent folder {parent}")))?;
     Ok(format!("{base}/{name}"))
 }

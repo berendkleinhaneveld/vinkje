@@ -9,7 +9,10 @@ fn main() -> std::process::ExitCode {
         return std::process::ExitCode::SUCCESS;
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("vinkjed {}\nVinkje's background service. It takes no arguments.\n\nEnvironment:\n  VINKJE_SOCKET  where to listen\n  VINKJE_HOME    one folder for the configuration and the state\n  VINKJE_LOG     log level: error, warn, info (default), debug, trace", env!("CARGO_PKG_VERSION"));
+        println!(
+            "vinkjed {}\nVinkje's background service. It takes no arguments.\n\nEnvironment:\n  VINKJE_SOCKET  where to listen\n  VINKJE_HOME    one folder for the configuration and the state\n  VINKJE_LOG     log level: error, warn, info (default), debug, trace",
+            env!("CARGO_PKG_VERSION")
+        );
         return std::process::ExitCode::SUCCESS;
     }
     let level = std::env::var("VINKJE_LOG").ok().and_then(|l| l.parse::<tracing::Level>().ok()).unwrap_or(tracing::Level::INFO);

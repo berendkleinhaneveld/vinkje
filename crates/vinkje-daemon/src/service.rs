@@ -367,7 +367,12 @@ impl Service {
 
         let (id, folder, mode) = {
             let inner = self.inner();
-            let mode = options.mode.unwrap_or_else(Mode::default_for_platform);
+            // Files on demand need the extension, which comes with the
+            // packaged app. Without it an account syncs a plain folder.
+            let mode = options.mode.unwrap_or(if fpctl_path().is_some() { Mode::FileProvider } else { Mode::Folder });
+            if mode == Mode::FileProvider && fpctl_path().is_none() && !cfg!(debug_assertions) {
+                return Err(RpcError::refused("Files on demand need the Vinkje app for macOS with its Finder extension."));
+            }
             let folder = match (&options.folder, mode) {
                 (Some(f), _) => f.clone(),
                 (None, Mode::Folder) => inner.config.free_folder(&self.dirs.home, kind),
@@ -582,6 +587,12 @@ impl Service {
                 json!(fp.create(need(params, "parent")?, need(params, "name")?, is_folder, path("content").as_deref(), mtime).await.map_err(fp_err)?)
             }
             "fp.modify" => json!(fp.modify(need(params, "id")?, s(params, "base_version"), s(params, "parent"), s(params, "name"), path("content").as_deref(), mtime).await.map_err(fp_err)?),
+            "fp.share_link" => {
+                let id = vinkje_backend::RemoteId::new(need(params, "id")?);
+                let engine = account.engine().map_err(RpcError::refused)?;
+                let rel = vinkje_backend::RemoteIndex::path_of(engine.db().as_ref(), &id).ok_or_else(|| fp_err(FpError::NoSuchItem))?;
+                json!({"url": engine.share_link(&rel).await.map_err(engine_err)?})
+            }
             "fp.delete" => {
                 fp.delete(need(params, "id")?, s(params, "base_version")).await.map_err(fp_err)?;
                 json!({})
@@ -626,7 +637,9 @@ impl Service {
             }
             "settings.get" => Ok(self.settings_get()),
             "settings.set" => self.settings_set(p),
-            "activity" => self.gather(p, |a| a.engine.as_ref().and_then(|e| e.db().activity(p.get("limit").and_then(Value::as_u64).unwrap_or(100) as u32).ok()).unwrap_or_default().iter().map(|r| json!(r)).collect()),
+            "activity" => self.gather(p, |a| {
+                a.engine.as_ref().and_then(|e| e.db().activity(p.get("limit").and_then(Value::as_u64).unwrap_or(100) as u32).ok()).unwrap_or_default().iter().map(|r| json!(r)).collect()
+            }),
             "problems" => self.gather(p, |a| a.engine.as_ref().and_then(|e| e.db().problems().ok()).unwrap_or_default().iter().map(|r| json!(r)).collect()),
             "conflicts" => self.gather(p, |a| a.engine.as_ref().and_then(|e| e.db().conflicts().ok()).unwrap_or_default().iter().map(|r| json!(r)).collect()),
             "conflicts.dismiss" => {
@@ -700,17 +713,26 @@ fn rand_u64() -> u64 {
 }
 
 fn host_name() -> Option<String> {
-    std::env::var("HOSTNAME").ok().or_else(|| std::env::var("COMPUTERNAME").ok()).or_else(|| std::fs::read_to_string("/etc/hostname").ok()).map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).or_else(|| {
-        std::process::Command::new("hostname").output().ok().and_then(|o| String::from_utf8(o.stdout).ok()).map(|h| h.trim().trim_end_matches(".local").to_string()).filter(|h| !h.is_empty())
-    })
+    std::env::var("HOSTNAME")
+        .ok()
+        .or_else(|| std::env::var("COMPUTERNAME").ok())
+        .or_else(|| std::fs::read_to_string("/etc/hostname").ok())
+        .map(|h| h.trim().to_string())
+        .filter(|h| !h.is_empty())
+        .or_else(|| {
+            std::process::Command::new("hostname").output().ok().and_then(|o| String::from_utf8(o.stdout).ok()).map(|h| h.trim().trim_end_matches(".local").to_string()).filter(|h| !h.is_empty())
+        })
 }
 
 /// Runs the macOS helper that registers File Provider domains and tells
 /// the system to look for changes. It sits beside the service's binary.
 /// Where it does not exist (every other platform) nothing happens.
+fn fpctl_path() -> Option<PathBuf> {
+    std::env::var_os("VINKJE_FPCTL").map(PathBuf::from).or_else(|| std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("vinkje-fpctl")))).filter(|h| h.is_file())
+}
+
 fn fpctl(args: &[&str]) {
-    let helper = std::env::var_os("VINKJE_FPCTL").map(PathBuf::from).or_else(|| std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("vinkje-fpctl"))));
-    let Some(helper) = helper.filter(|h| h.is_file()) else { return };
+    let Some(helper) = fpctl_path() else { return };
     let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
     tokio::spawn(async move {
         match tokio::process::Command::new(&helper).args(&args).output().await {

@@ -5162,10 +5162,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "vinkje-store-cloudfiles"
-version = "0.1.0"
-
-[[package]]
 name = "vinkje-store-fileprovider"
 version = "0.1.0"
 dependencies = [

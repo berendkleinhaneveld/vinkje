@@ -9,10 +9,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 
 use crate::hash::{ContentHash, HashKind, hash_reader};
-use crate::{
-    AccountInfo, Backend, BackendError, Capabilities, Change, ChangeSet, ErrorKind, Kind, Progress, RemoteId, RemoteIndex,
-    RemoteItem, Result,
-};
+use crate::{AccountInfo, Backend, BackendError, Capabilities, Change, ChangeSet, ErrorKind, Kind, Progress, RemoteId, RemoteIndex, RemoteItem, Result};
 
 #[derive(Default)]
 struct State {
@@ -236,17 +233,7 @@ impl State {
         let id = existing.unwrap_or_else(|| self.new_id());
         let (rev, mtime) = self.tick();
         let hash = hash_reader(HashKind::Sha256, data).ok();
-        let item = RemoteItem {
-            id: id.clone(),
-            parent,
-            name: name.to_string(),
-            kind: Kind::File,
-            size: data.len() as u64,
-            mtime,
-            rev,
-            hash: if link.is_some() { None } else { hash },
-            link,
-        };
+        let item = RemoteItem { id: id.clone(), parent, name: name.to_string(), kind: Kind::File, size: data.len() as u64, mtime, rev, hash: if link.is_some() { None } else { hash }, link };
         self.items.insert(id.clone(), item.clone());
         self.content.insert(id, data.to_vec());
         self.log.push(Change::Upsert(item.clone()));
@@ -359,16 +346,7 @@ impl Backend for FakeBackend {
         Ok(())
     }
 
-    async fn upload(
-        &self,
-        parent: &RemoteId,
-        name: &str,
-        src: &Path,
-        mtime: i64,
-        replace: Option<&RemoteItem>,
-        _index: &dyn RemoteIndex,
-        progress: Progress,
-    ) -> Result<RemoteItem> {
+    async fn upload(&self, parent: &RemoteId, name: &str, src: &Path, mtime: i64, replace: Option<&RemoteItem>, _index: &dyn RemoteIndex, progress: Progress) -> Result<RemoteItem> {
         let data = tokio::fs::read(src).await?;
         let mut s = self.step()?;
         if parent != &State::root() && !s.items.get(parent).is_some_and(|p| p.kind == Kind::Folder) {
@@ -421,10 +399,10 @@ impl Backend for FakeBackend {
         if s.is_below(new_parent, &item.id) {
             return Err(BackendError::new(ErrorKind::Conflict, "cannot move a folder into itself"));
         }
-        if let Some(other) = s.child(new_parent, new_name) {
-            if other != item.id {
-                return Err(BackendError::new(ErrorKind::Conflict, "the target name is taken"));
-            }
+        if let Some(other) = s.child(new_parent, new_name)
+            && other != item.id
+        {
+            return Err(BackendError::new(ErrorKind::Conflict, "the target name is taken"));
         }
         Ok(s.relocate(&item.id, new_parent.clone(), new_name).expect("checked above"))
     }

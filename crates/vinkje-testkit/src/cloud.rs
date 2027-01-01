@@ -71,7 +71,20 @@ impl Cloud {
     pub fn new() -> Self {
         let mut nodes = BTreeMap::new();
         nodes.insert(ROOT, Node { id: ROOT, parent: 0, name: String::new(), is_dir: true, data: vec![], mtime: 1_700_000_000, rev: 1, link: None });
-        Cloud(Arc::new(Mutex::new(Tree { nodes, log: vec![], next_id: 100, next_rev: 1, clock: 1_700_000_000, requests: 0, fail_next: 0, base: String::new(), uploads: BTreeMap::new(), shares: BTreeMap::new(), page_size: 1000, login_polls: 1 })))
+        Cloud(Arc::new(Mutex::new(Tree {
+            nodes,
+            log: vec![],
+            next_id: 100,
+            next_rev: 1,
+            clock: 1_700_000_000,
+            requests: 0,
+            fail_next: 0,
+            base: String::new(),
+            uploads: BTreeMap::new(),
+            shares: BTreeMap::new(),
+            page_size: 1000,
+            login_polls: 1,
+        })))
     }
 
     pub fn lock(&self) -> MutexGuard<'_, Tree> {

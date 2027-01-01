@@ -100,11 +100,7 @@ pub fn default_socket() -> PathBuf {
     #[cfg(all(unix, not(target_os = "macos")))]
     {
         let dirs = directories::BaseDirs::new();
-        let base = dirs
-            .as_ref()
-            .and_then(|d| d.runtime_dir().map(|p| p.to_path_buf()))
-            .or_else(|| dirs.as_ref().map(|d| d.data_local_dir().to_path_buf()))
-            .unwrap_or_else(std::env::temp_dir);
+        let base = dirs.as_ref().and_then(|d| d.runtime_dir().map(|p| p.to_path_buf())).or_else(|| dirs.as_ref().map(|d| d.data_local_dir().to_path_buf())).unwrap_or_else(std::env::temp_dir);
         base.join("vinkje").join("v.sock")
     }
 }
@@ -245,13 +241,13 @@ impl Client {
                     if let Ok(e) = serde_json::from_value::<Event>(v) {
                         let _ = ev.send(e);
                     }
-                } else if let Ok(resp) = serde_json::from_value::<Response>(v) {
-                    if let Some(tx) = w.lock().unwrap().remove(&resp.id) {
-                        let _ = tx.send(match resp.error {
-                            Some(e) => Err(e),
-                            None => Ok(resp.result.unwrap_or(Value::Null)),
-                        });
-                    }
+                } else if let Ok(resp) = serde_json::from_value::<Response>(v)
+                    && let Some(tx) = w.lock().unwrap().remove(&resp.id)
+                {
+                    let _ = tx.send(match resp.error {
+                        Some(e) => Err(e),
+                        None => Ok(resp.result.unwrap_or(Value::Null)),
+                    });
                 }
             }
             // The service went away: fail whoever is still waiting.

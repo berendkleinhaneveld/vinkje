@@ -15,10 +15,7 @@ use serde_json::{Value, json};
 use vinkje_backend::hash::{ContentHash, HashKind};
 use vinkje_backend::http::{self, Auth, Limits};
 use vinkje_backend::oauth::{OAuthConfig, TokenSource};
-use vinkje_backend::{
-    AccountInfo, Backend, BackendError, Capabilities, Change, ChangeSet, ErrorKind, Kind, Progress, RemoteId, RemoteIndex, RemoteItem,
-    Result,
-};
+use vinkje_backend::{AccountInfo, Backend, BackendError, Capabilities, Change, ChangeSet, ErrorKind, Kind, Progress, RemoteId, RemoteIndex, RemoteItem, Result};
 
 const FOLDER_MIME: &str = "application/vnd.google-apps.folder";
 const FILE_FIELDS: &str = "id,name,parents,mimeType,size,modifiedTime,md5Checksum,headRevisionId,webViewLink,trashed";
@@ -239,12 +236,7 @@ impl GoogleDrive {
         })
         .await
         .map_err(refine)?;
-        let session = start
-            .headers()
-            .get("location")
-            .and_then(|v| v.to_str().ok())
-            .ok_or_else(|| BackendError::other("Google opened no upload session"))?
-            .to_string();
+        let session = start.headers().get("location").and_then(|v| v.to_str().ok()).ok_or_else(|| BackendError::other("Google opened no upload session"))?.to_string();
         let mut offset = 0u64;
         loop {
             let len = self.chunk_size.min(size - offset);
@@ -369,23 +361,12 @@ impl Backend for GoogleDrive {
 
     async fn download(&self, item: &RemoteItem, _index: &dyn RemoteIndex, dest: &Path, progress: Progress) -> Result<()> {
         let url = format!("{}/files/{}", self.endpoints.api, http::encode_segment(item.id.as_str()));
-        let resp = http::send("files.get media", &self.auth, || async { Ok(self.http.get(&url).query(&[("alt", "media"), ("supportsAllDrives", "true")])) })
-            .await
-            .map_err(refine)?;
+        let resp = http::send("files.get media", &self.auth, || async { Ok(self.http.get(&url).query(&[("alt", "media"), ("supportsAllDrives", "true")])) }).await.map_err(refine)?;
         http::save_body(resp, dest, &self.limits, &progress).await?;
         Ok(())
     }
 
-    async fn upload(
-        &self,
-        parent: &RemoteId,
-        name: &str,
-        src: &Path,
-        mtime: i64,
-        replace: Option<&RemoteItem>,
-        index: &dyn RemoteIndex,
-        progress: Progress,
-    ) -> Result<RemoteItem> {
+    async fn upload(&self, parent: &RemoteId, name: &str, src: &Path, mtime: i64, replace: Option<&RemoteItem>, index: &dyn RemoteIndex, progress: Progress) -> Result<RemoteItem> {
         let size = tokio::fs::metadata(src).await?.len();
         let (url, method, metadata) = match replace {
             Some(old) => {
@@ -395,22 +376,14 @@ impl Backend for GoogleDrive {
                     Some(current) if current.rev == old.rev && !now["trashed"].as_bool().unwrap_or(false) => {}
                     _ => return Err(BackendError::new(ErrorKind::Conflict, "the file changed on the server")),
                 }
-                (
-                    format!("{}/files/{}", self.endpoints.upload, http::encode_segment(old.id.as_str())),
-                    reqwest::Method::PATCH,
-                    json!({"modifiedTime": http::format_rfc3339(mtime)}),
-                )
+                (format!("{}/files/{}", self.endpoints.upload, http::encode_segment(old.id.as_str())), reqwest::Method::PATCH, json!({"modifiedTime": http::format_rfc3339(mtime)}))
             }
             None => {
                 // Drive would happily keep two files of one name.
                 if index.children(parent).iter().any(|k| k.name == name) {
                     return Err(BackendError::new(ErrorKind::Conflict, "a file with this name already exists"));
                 }
-                (
-                    format!("{}/files", self.endpoints.upload),
-                    reqwest::Method::POST,
-                    json!({"name": name, "parents": [parent.as_str()], "modifiedTime": http::format_rfc3339(mtime)}),
-                )
+                (format!("{}/files", self.endpoints.upload), reqwest::Method::POST, json!({"name": name, "parents": [parent.as_str()], "modifiedTime": http::format_rfc3339(mtime)}))
             }
         };
         let v = if size <= self.multipart_max {
@@ -429,11 +402,8 @@ impl Backend for GoogleDrive {
         }
         let url = format!("{}/files", self.endpoints.api);
         let body = json!({"name": name, "mimeType": FOLDER_MIME, "parents": [parent.as_str()]});
-        let resp = http::send("files.create folder", &self.auth, || async {
-            Ok(self.http.post(&url).query(&[("supportsAllDrives", "true"), ("fields", FILE_FIELDS)]).json(&body))
-        })
-        .await
-        .map_err(refine)?;
+        let resp =
+            http::send("files.create folder", &self.auth, || async { Ok(self.http.post(&url).query(&[("supportsAllDrives", "true"), ("fields", FILE_FIELDS)]).json(&body)) }).await.map_err(refine)?;
         let mut item = to_item(&resp.json().await?).ok_or_else(|| BackendError::other("Google returned no metadata for the folder"))?;
         item.parent = parent.clone();
         Ok(item)
@@ -464,11 +434,9 @@ impl Backend for GoogleDrive {
     async fn share_link(&self, item: &RemoteItem, _index: &dyn RemoteIndex) -> Result<String> {
         let id = http::encode_segment(item.id.as_str());
         let url = format!("{}/files/{id}/permissions", self.endpoints.api);
-        http::send("permissions.create", &self.auth, || async {
-            Ok(self.http.post(&url).query(&[("supportsAllDrives", "true")]).json(&json!({"role": "reader", "type": "anyone"})))
-        })
-        .await
-        .map_err(refine)?;
+        http::send("permissions.create", &self.auth, || async { Ok(self.http.post(&url).query(&[("supportsAllDrives", "true")]).json(&json!({"role": "reader", "type": "anyone"}))) })
+            .await
+            .map_err(refine)?;
         let v = self.get(&format!("/files/{id}"), &[("fields", "webViewLink".to_string()), ("supportsAllDrives", "true".to_string())]).await?;
         v["webViewLink"].as_str().map(str::to_string).ok_or_else(|| BackendError::other("Google returned no link"))
     }

@@ -73,9 +73,7 @@ pub struct LoopbackFlow {
 impl LoopbackFlow {
     pub async fn begin(config: OAuthConfig) -> Result<Self> {
         let port = config.redirect_port.unwrap_or(0);
-        let listener = TcpListener::bind(("127.0.0.1", port))
-            .await
-            .map_err(|e| BackendError::other(format!("cannot listen on 127.0.0.1:{port} for the sign-in: {e}")))?;
+        let listener = TcpListener::bind(("127.0.0.1", port)).await.map_err(|e| BackendError::other(format!("cannot listen on 127.0.0.1:{port} for the sign-in: {e}")))?;
         let port = listener.local_addr()?.port();
         let redirect_uri = format!("http://{}:{}{}", config.redirect_host, port, config.redirect_path);
         let verifier = random_token(48);
@@ -101,9 +99,7 @@ impl LoopbackFlow {
 
     /// Waits for the redirect, then trades the code for tokens.
     pub async fn finish(self, http: &reqwest::Client, timeout: Duration) -> Result<TokenSet> {
-        let code = tokio::time::timeout(timeout, self.wait_for_code())
-            .await
-            .map_err(|_| BackendError::new(ErrorKind::Auth, "the sign-in was not completed in time"))??;
+        let code = tokio::time::timeout(timeout, self.wait_for_code()).await.map_err(|_| BackendError::new(ErrorKind::Auth, "the sign-in was not completed in time"))??;
         let mut form = vec![
             ("grant_type", "authorization_code".to_string()),
             ("code", code),
@@ -158,10 +154,7 @@ impl LoopbackFlow {
                 "<!doctype html><meta charset=utf-8><title>Vinkje</title>\
                  <body style=\"font:16px system-ui;margin:4em auto;max-width:30em\"><h1>Vinkje</h1><p>{text}</p>"
             );
-            let resp = format!(
-                "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            );
+            let resp = format!("HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
             let _ = sock.write_all(resp.as_bytes()).await;
             let _ = sock.shutdown().await;
             if let Some(result) = outcome {
@@ -190,19 +183,11 @@ async fn request_token(http: &reqwest::Client, token_url: &str, form: &[(&str, S
         return Err(BackendError::new(kind, format!("token request failed with HTTP {status}: {snippet}")));
     }
     let t: TokenResponse = resp.json().await?;
-    Ok(TokenSet {
-        access_token: t.access_token,
-        refresh_token: t.refresh_token.or_else(|| keep_refresh.map(str::to_string)),
-        expires_at: t.expires_in.map(|s| now() + s).unwrap_or(0),
-    })
+    Ok(TokenSet { access_token: t.access_token, refresh_token: t.refresh_token.or_else(|| keep_refresh.map(str::to_string)), expires_at: t.expires_in.map(|s| now() + s).unwrap_or(0) })
 }
 
 pub async fn refresh(http: &reqwest::Client, config: &OAuthConfig, refresh_token: &str) -> Result<TokenSet> {
-    let mut form = vec![
-        ("grant_type", "refresh_token".to_string()),
-        ("refresh_token", refresh_token.to_string()),
-        ("client_id", config.client_id.clone()),
-    ];
+    let mut form = vec![("grant_type", "refresh_token".to_string()), ("refresh_token", refresh_token.to_string()), ("client_id", config.client_id.clone())];
     if let Some(secret) = &config.client_secret {
         form.push(("client_secret", secret.clone()));
     }

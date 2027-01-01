@@ -156,12 +156,6 @@ pub enum Mode {
     FileProvider,
 }
 
-impl Mode {
-    pub fn default_for_platform() -> Mode {
-        if cfg!(target_os = "macos") { Mode::FileProvider } else { Mode::Folder }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AccountConfig {
     pub id: String,

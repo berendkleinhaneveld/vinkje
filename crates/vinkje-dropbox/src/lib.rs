@@ -16,25 +16,14 @@ use serde_json::{Value, json};
 use vinkje_backend::hash::{ContentHash, HashKind};
 use vinkje_backend::http::{self, Auth, Limits};
 use vinkje_backend::oauth::{OAuthConfig, TokenSource};
-use vinkje_backend::{
-    AccountInfo, Backend, BackendError, Capabilities, Change, ChangeSet, ErrorKind, Kind, Progress, RemoteId, RemoteIndex, RemoteItem,
-    Result, child_path,
-};
+use vinkje_backend::{AccountInfo, Backend, BackendError, Capabilities, Change, ChangeSet, ErrorKind, Kind, Progress, RemoteId, RemoteIndex, RemoteItem, Result, child_path};
 
 /// The largest file `files/upload` takes in one request.
 const SINGLE_UPLOAD_MAX: u64 = 150 * 1024 * 1024;
 const CHUNK_SIZE: u64 = 16 * 1024 * 1024;
 const ROOT: &str = "dropbox:root";
 
-pub const SCOPES: &[&str] = &[
-    "account_info.read",
-    "files.metadata.read",
-    "files.metadata.write",
-    "files.content.read",
-    "files.content.write",
-    "sharing.read",
-    "sharing.write",
-];
+pub const SCOPES: &[&str] = &["account_info.read", "files.metadata.read", "files.metadata.write", "files.content.read", "files.content.write", "sharing.read", "sharing.write"];
 
 /// The fixed port of the sign-in redirect. Dropbox wants the redirect
 /// address registered exactly, so it cannot be a random one.
@@ -173,10 +162,10 @@ impl Dropbox {
         // children find them before the engine has stored them.
         let mut here: HashMap<String, RemoteId> = HashMap::new();
         for e in entries {
-            if e[".tag"] == "folder" {
-                if let (Some(p), Some(id)) = (e["path_lower"].as_str(), e["id"].as_str()) {
-                    here.insert(p.to_string(), RemoteId::new(id));
-                }
+            if e[".tag"] == "folder"
+                && let (Some(p), Some(id)) = (e["path_lower"].as_str(), e["id"].as_str())
+            {
+                here.insert(p.to_string(), RemoteId::new(id));
             }
         }
         let listed: HashSet<&str> = entries.iter().filter(|e| e[".tag"] != "deleted").filter_map(|e| e["id"].as_str()).collect();
@@ -191,10 +180,10 @@ impl Dropbox {
             if e[".tag"] == "deleted" {
                 // A deletion names only the path. If the item that was there
                 // is listed on this page too, it moved, and must stay.
-                if let Some(old) = index.by_path(rel, true) {
-                    if !listed.contains(old.id.as_str()) {
-                        out.push(Change::Deleted(old.id));
-                    }
+                if let Some(old) = index.by_path(rel, true)
+                    && !listed.contains(old.id.as_str())
+                {
+                    out.push(Change::Deleted(old.id));
                 }
                 continue;
             }
@@ -202,11 +191,8 @@ impl Dropbox {
                 Some(0) | None => "",
                 Some(i) => &lower[..i],
             };
-            let parent = if parent_lower.is_empty() {
-                Some(RemoteId::new(ROOT))
-            } else {
-                here.get(parent_lower).cloned().or_else(|| index.by_path(parent_lower.trim_start_matches('/'), true).map(|i| i.id))
-            };
+            let parent =
+                if parent_lower.is_empty() { Some(RemoteId::new(ROOT)) } else { here.get(parent_lower).cloned().or_else(|| index.by_path(parent_lower.trim_start_matches('/'), true).map(|i| i.id)) };
             match parent.and_then(|p| self.item(e, p)) {
                 Some(item) => out.push(Change::Upsert(item)),
                 None => tracing::warn!("skipping a Dropbox entry whose folder is unknown: {lower}"),
@@ -225,12 +211,7 @@ impl Dropbox {
     async fn upload_session(&self, src: &Path, size: u64, commit: &Value, progress: &Progress) -> Result<Value> {
         let content = &self.endpoints.content;
         let start: Value = http::send("upload_session/start", &self.auth, || async {
-            Ok(self
-                .http
-                .post(format!("{content}/files/upload_session/start"))
-                .header("Dropbox-API-Arg", "{}")
-                .header("Content-Type", "application/octet-stream")
-                .body(Vec::<u8>::new()))
+            Ok(self.http.post(format!("{content}/files/upload_session/start")).header("Dropbox-API-Arg", "{}").header("Content-Type", "application/octet-stream").body(Vec::<u8>::new()))
         })
         .await
         .map_err(refine)?
@@ -311,13 +292,8 @@ impl Backend for Dropbox {
     async fn wait_for_change(&self, cursor: &str, timeout: Duration) -> Result<bool> {
         // The long poll takes 30 to 480 seconds and no authorization.
         let secs = timeout.as_secs().clamp(30, 480);
-        let resp = self
-            .http
-            .post(format!("{}/files/list_folder/longpoll", self.endpoints.notify))
-            .timeout(Duration::from_secs(secs + 90))
-            .json(&json!({"cursor": cursor, "timeout": secs}))
-            .send()
-            .await?;
+        let resp =
+            self.http.post(format!("{}/files/list_folder/longpoll", self.endpoints.notify)).timeout(Duration::from_secs(secs + 90)).json(&json!({"cursor": cursor, "timeout": secs})).send().await?;
         let v: Value = http::check(resp).await.map_err(refine)?.json().await?;
         if let Some(backoff) = v["backoff"].as_u64() {
             tokio::time::sleep(Duration::from_secs(backoff.min(600))).await;
@@ -345,25 +321,13 @@ impl Backend for Dropbox {
     async fn download(&self, item: &RemoteItem, _index: &dyn RemoteIndex, dest: &Path, progress: Progress) -> Result<()> {
         // Asking by revision gets exactly the content the plan was made for.
         let arg = header_json(&json!({"path": format!("rev:{}", item.rev)}));
-        let resp = http::send("files/download", &self.auth, || async {
-            Ok(self.http.post(format!("{}/files/download", self.endpoints.content)).header("Dropbox-API-Arg", &arg))
-        })
-        .await
-        .map_err(refine)?;
+        let resp =
+            http::send("files/download", &self.auth, || async { Ok(self.http.post(format!("{}/files/download", self.endpoints.content)).header("Dropbox-API-Arg", &arg)) }).await.map_err(refine)?;
         http::save_body(resp, dest, &self.limits, &progress).await?;
         Ok(())
     }
 
-    async fn upload(
-        &self,
-        parent: &RemoteId,
-        name: &str,
-        src: &Path,
-        mtime: i64,
-        replace: Option<&RemoteItem>,
-        index: &dyn RemoteIndex,
-        progress: Progress,
-    ) -> Result<RemoteItem> {
+    async fn upload(&self, parent: &RemoteId, name: &str, src: &Path, mtime: i64, replace: Option<&RemoteItem>, index: &dyn RemoteIndex, progress: Progress) -> Result<RemoteItem> {
         let path = api_path(&child_path(index, &RemoteId::new(ROOT), parent, name)?);
         let size = tokio::fs::metadata(src).await?.len();
         let mode = match replace {

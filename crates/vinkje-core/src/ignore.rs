@@ -58,10 +58,7 @@ impl IgnoreRules {
                 names.add(glob);
             }
         }
-        Ok(IgnoreRules {
-            names: names.build().map_err(|e| e.to_string())?,
-            paths: paths.build().map_err(|e| e.to_string())?,
-        })
+        Ok(IgnoreRules { names: names.build().map_err(|e| e.to_string())?, paths: paths.build().map_err(|e| e.to_string())? })
     }
 
     /// Whether this path is left alone. A path is ignored when it, or any

@@ -123,10 +123,9 @@ pub async fn handle(cloud: &Cloud, call: Call) -> Response {
     // --- metadata ---
     let Some(api) = path.strip_prefix("/api") else { return not_found() };
     match (method, api) {
-        ("GET", "/about") => crate::json(
-            StatusCode::OK,
-            json!({"user": {"displayName": "Beer", "emailAddress": "beer@example.invalid"}, "storageQuota": {"limit": "3000000", "usage": t.used().to_string()}}),
-        ),
+        ("GET", "/about") => {
+            crate::json(StatusCode::OK, json!({"user": {"displayName": "Beer", "emailAddress": "beer@example.invalid"}, "storageQuota": {"limit": "3000000", "usage": t.used().to_string()}}))
+        }
         ("GET", "/changes/startPageToken") => crate::json(StatusCode::OK, json!({"startPageToken": t.log.len().to_string()})),
         ("GET", "/changes") => {
             let Some(from) = call.param("pageToken").and_then(|p| p.parse::<usize>().ok()).filter(|n| *n <= t.log.len()) else {

@@ -38,10 +38,7 @@ fn response_xml(t: &Tree, id: u64) -> String {
         format!("<d:resourcetype><d:collection/></d:resourcetype><oc:size>{}</oc:size>", subtree_size(t, id))
     } else {
         let sha1 = hash_reader(HashKind::Sha1, &n.data[..]).map(|h| h.hex).unwrap_or_default();
-        format!(
-            "<d:resourcetype/><d:getcontentlength>{0}</d:getcontentlength><oc:size>{0}</oc:size><oc:checksums><oc:checksum>SHA1:{sha1}</oc:checksum></oc:checksums>",
-            n.data.len()
-        )
+        format!("<d:resourcetype/><d:getcontentlength>{0}</d:getcontentlength><oc:size>{0}</oc:size><oc:checksums><oc:checksum>SHA1:{sha1}</oc:checksum></oc:checksums>", n.data.len())
     };
     format!(
         "<d:response><d:href>{}</d:href><d:propstat><d:prop><d:getlastmodified>{}</d:getlastmodified><d:getetag>&quot;r{}&quot;</d:getetag><oc:fileid>{}</oc:fileid>{kind}</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>",
@@ -57,7 +54,8 @@ fn destination(call: &Call) -> Option<String> {
     let dest = call.header("destination")?;
     let path = url::Url::parse(dest).ok()?.path().to_string();
     let rest = path.strip_prefix(&format!("/nc{FILES}"))?;
-    let decoded: Vec<String> = rest.split('/').map(|seg| url::form_urlencoded::parse(format!("p={}", seg.replace('+', "%2B")).as_bytes()).next().map(|(_, v)| v.into_owned()).unwrap_or_default()).collect();
+    let decoded: Vec<String> =
+        rest.split('/').map(|seg| url::form_urlencoded::parse(format!("p={}", seg.replace('+', "%2B")).as_bytes()).next().map(|(_, v)| v.into_owned()).unwrap_or_default()).collect();
     Some(decoded.join("/").trim_matches('/').to_string())
 }
 
@@ -133,10 +131,10 @@ fn files(cloud: &Cloud, call: &Call, rel: &str) -> Response {
         },
         "PUT" => {
             let current = found.and_then(|id| t.nodes.get(&id)).map(|n| format!("\"r{}\"", n.rev));
-            if let Some(want) = call.header("if-match") {
-                if current.as_deref() != Some(want) {
-                    return status(412);
-                }
+            if let Some(want) = call.header("if-match")
+                && current.as_deref() != Some(want)
+            {
+                return status(412);
             }
             if call.header("if-none-match") == Some("*") && current.is_some() {
                 return status(412);

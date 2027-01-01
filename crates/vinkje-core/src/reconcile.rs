@@ -31,35 +31,80 @@ pub struct Inputs<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Op {
     /// The item moved on the server: move it here too.
-    MoveLocal { from: String, to: String },
+    MoveLocal {
+        from: String,
+        to: String,
+    },
     /// The item moved here: move it on the server too.
-    MoveRemote { from: String, to: String, item: RemoteItem },
-    CreateLocalDir { path: String, remote: RemoteItem },
-    CreateRemoteDir { path: String },
+    MoveRemote {
+        from: String,
+        to: String,
+        item: RemoteItem,
+    },
+    CreateLocalDir {
+        path: String,
+        remote: RemoteItem,
+    },
+    CreateRemoteDir {
+        path: String,
+    },
     /// Fetch the remote file. `expect` is the local state the decision was
     /// based on: `None` means nothing may be there.
-    Download { path: String, remote: RemoteItem, expect: Option<LocalEntry> },
+    Download {
+        path: String,
+        remote: RemoteItem,
+        expect: Option<LocalEntry>,
+    },
     /// Show the remote file as online-only, or refresh what is shown.
-    Placeholder { path: String, remote: RemoteItem, expect: Option<LocalEntry> },
+    Placeholder {
+        path: String,
+        remote: RemoteItem,
+        expect: Option<LocalEntry>,
+    },
     /// Send the local file. `replace` is the remote item the decision was
     /// based on: `None` means nothing may be there.
-    Upload { path: String, local: LocalEntry, replace: Option<RemoteItem> },
+    Upload {
+        path: String,
+        local: LocalEntry,
+        replace: Option<RemoteItem>,
+    },
     /// Move the local item, with everything below it, to the trash.
-    DeleteLocal { path: String, expect: LocalEntry },
+    DeleteLocal {
+        path: String,
+        expect: LocalEntry,
+    },
     /// Delete the remote item, with everything below it.
-    DeleteRemote { path: String, remote: RemoteItem },
+    DeleteRemote {
+        path: String,
+        remote: RemoteItem,
+    },
     /// Both sides have something new here. The executor keeps both, unless
     /// the two turn out to be the same bytes.
-    Conflict { path: String, local: LocalEntry, remote: Option<RemoteItem> },
+    Conflict {
+        path: String,
+        local: LocalEntry,
+        remote: Option<RemoteItem>,
+    },
     /// Both sides already agree: only the record is missing or outdated.
-    Record { path: String, local: LocalEntry, remote: RemoteItem },
+    Record {
+        path: String,
+        local: LocalEntry,
+        remote: RemoteItem,
+    },
     /// The item is gone from both sides: drop the record.
-    Forget { path: String },
+    Forget {
+        path: String,
+    },
     /// A local folder sits where a deselected remote folder would be. It is
     /// renamed so that nothing is merged silently.
-    SetAside { path: String },
+    SetAside {
+        path: String,
+    },
     /// Something that cannot sync until the user does something about it.
-    Problem { path: String, message: String },
+    Problem {
+        path: String,
+        message: String,
+    },
 }
 
 impl Op {
@@ -132,10 +177,7 @@ pub fn reconcile(inp: &Inputs<'_>) -> Vec<Op> {
                 if covered(&blocked, &p) || covered(inp.excluded, &p) {
                     continue;
                 }
-                ops.push(Op::Problem {
-                    path: p.clone(),
-                    message: format!("Another item {side} has the same name apart from upper and lower case. Rename one of them."),
-                });
+                ops.push(Op::Problem { path: p.clone(), message: format!("Another item {side} has the same name apart from upper and lower case. Rename one of them.") });
                 blocked.insert(p);
             }
         }
@@ -238,22 +280,10 @@ fn pinned(inp: &Inputs<'_>, p: &str) -> bool {
 /// the user's choices allow it, a download otherwise.
 fn fetch(inp: &Inputs<'_>, p: &str, r: &RemoteItem, expect: Option<&LocalEntry>) -> Op {
     let online_only = inp.on_demand && !pinned(inp, p) && r.link.is_none() && expect.is_none_or(|l| l.placeholder);
-    if online_only {
-        Op::Placeholder { path: p.to_string(), remote: r.clone(), expect: expect.cloned() }
-    } else {
-        Op::Download { path: p.to_string(), remote: r.clone(), expect: expect.cloned() }
-    }
+    if online_only { Op::Placeholder { path: p.to_string(), remote: r.clone(), expect: expect.cloned() } } else { Op::Download { path: p.to_string(), remote: r.clone(), expect: expect.cloned() } }
 }
 
-fn decide(
-    inp: &Inputs<'_>,
-    p: &str,
-    l: Option<&LocalEntry>,
-    r: Option<&RemoteItem>,
-    s: Option<&SyncedEntry>,
-    ops: &mut Vec<Op>,
-    blocked: &mut BTreeSet<String>,
-) {
+fn decide(inp: &Inputs<'_>, p: &str, l: Option<&LocalEntry>, r: Option<&RemoteItem>, s: Option<&SyncedEntry>, ops: &mut Vec<Op>, blocked: &mut BTreeSet<String>) {
     let path = || p.to_string();
     match (l, r, s) {
         (None, None, None) => {}
@@ -449,16 +479,7 @@ mod tests {
         fn s(mut self, p: &str, l: &LocalEntry, r: &RemoteItem) -> Self {
             self.synced.insert(
                 p.into(),
-                SyncedEntry {
-                    path: p.into(),
-                    kind: r.kind,
-                    remote_id: r.id.clone(),
-                    rev: r.rev.clone(),
-                    size: l.size,
-                    mtime_ns: l.mtime_ns,
-                    file_id: l.file_id,
-                    hydrated: !l.placeholder,
-                },
+                SyncedEntry { path: p.into(), kind: r.kind, remote_id: r.id.clone(), rev: r.rev.clone(), size: l.size, mtime_ns: l.mtime_ns, file_id: l.file_id, hydrated: !l.placeholder },
             );
             self
         }
@@ -467,15 +488,7 @@ mod tests {
             self.s(p, &l, &r).l(p, l).r(p, r)
         }
         fn run(&self) -> Vec<Op> {
-            reconcile(&Inputs {
-                local: &self.local,
-                remote: &self.remote,
-                synced: &self.synced,
-                excluded: &self.excluded,
-                pins: &self.pins,
-                on_demand: self.on_demand,
-                fold_case: self.fold_case,
-            })
+            reconcile(&Inputs { local: &self.local, remote: &self.remote, synced: &self.synced, excluded: &self.excluded, pins: &self.pins, on_demand: self.on_demand, fold_case: self.fold_case })
         }
     }
 
@@ -506,18 +519,9 @@ mod tests {
     #[test]
     fn one_sided_edits_travel_and_two_sided_edits_conflict() {
         let base = || w().s("f", &lfile(1, 1, 2), &rfile("F", "1"));
-        assert_eq!(
-            base().l("f", lfile(2, 5, 2)).r("f", rfile("F", "1")).run(),
-            vec![Op::Upload { path: "f".into(), local: lfile(2, 5, 2), replace: Some(rfile("F", "1")) }]
-        );
-        assert_eq!(
-            base().l("f", lfile(1, 1, 2)).r("f", rfile("F", "2")).run(),
-            vec![Op::Download { path: "f".into(), remote: rfile("F", "2"), expect: Some(lfile(1, 1, 2)) }]
-        );
-        assert_eq!(
-            base().l("f", lfile(2, 5, 2)).r("f", rfile("F", "2")).run(),
-            vec![Op::Conflict { path: "f".into(), local: lfile(2, 5, 2), remote: Some(rfile("F", "2")) }]
-        );
+        assert_eq!(base().l("f", lfile(2, 5, 2)).r("f", rfile("F", "1")).run(), vec![Op::Upload { path: "f".into(), local: lfile(2, 5, 2), replace: Some(rfile("F", "1")) }]);
+        assert_eq!(base().l("f", lfile(1, 1, 2)).r("f", rfile("F", "2")).run(), vec![Op::Download { path: "f".into(), remote: rfile("F", "2"), expect: Some(lfile(1, 1, 2)) }]);
+        assert_eq!(base().l("f", lfile(2, 5, 2)).r("f", rfile("F", "2")).run(), vec![Op::Conflict { path: "f".into(), local: lfile(2, 5, 2), remote: Some(rfile("F", "2")) }]);
     }
 
     #[test]
@@ -550,11 +554,7 @@ mod tests {
         world.remote.clear();
         assert_eq!(
             world.run(),
-            vec![
-                Op::CreateRemoteDir { path: "d".into() },
-                Op::DeleteLocal { path: "d/f".into(), expect: lfile(1, 1, 2) },
-                Op::Upload { path: "d/new".into(), local: lfile(4, 4, 9), replace: None },
-            ]
+            vec![Op::CreateRemoteDir { path: "d".into() }, Op::DeleteLocal { path: "d/f".into(), expect: lfile(1, 1, 2) }, Op::Upload { path: "d/new".into(), local: lfile(4, 4, 9), replace: None },]
         );
         // This device deleted d, but the server has a new file inside it.
         let mut world = w().insync("d", ldir(1), rdir("D")).insync("d/f", lfile(1, 1, 2), rfile("F", "1")).r("d/new", rfile("N", "1"));
@@ -600,25 +600,13 @@ mod tests {
         let mut world = w().insync("f", lfile(1, 1, 2), rfile("F", "1"));
         world.local.clear();
         let world = world.l("other", lfile(50, 99, 2));
-        assert_eq!(
-            world.run(),
-            vec![
-                Op::DeleteRemote { path: "f".into(), remote: rfile("F", "1") },
-                Op::Upload { path: "other".into(), local: lfile(50, 99, 2), replace: None },
-            ]
-        );
+        assert_eq!(world.run(), vec![Op::DeleteRemote { path: "f".into(), remote: rfile("F", "1") }, Op::Upload { path: "other".into(), local: lfile(50, 99, 2), replace: None },]);
     }
 
     #[test]
     fn unrecorded_twins_conflict_but_folders_merge() {
         let ops = w().l("d", ldir(1)).r("d", rdir("D")).l("d/f", lfile(1, 1, 2)).r("d/f", rfile("F", "1")).run();
-        assert_eq!(
-            ops,
-            vec![
-                Op::Record { path: "d".into(), local: ldir(1), remote: rdir("D") },
-                Op::Conflict { path: "d/f".into(), local: lfile(1, 1, 2), remote: Some(rfile("F", "1")) },
-            ]
-        );
+        assert_eq!(ops, vec![Op::Record { path: "d".into(), local: ldir(1), remote: rdir("D") }, Op::Conflict { path: "d/f".into(), local: lfile(1, 1, 2), remote: Some(rfile("F", "1")) },]);
     }
 
     #[test]

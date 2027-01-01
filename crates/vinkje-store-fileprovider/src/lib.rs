@@ -411,15 +411,7 @@ impl FileProviderService {
 
     /// The user changed a file's content, renamed an item, or moved it.
     /// `base_version` is the content version the change was based on.
-    pub async fn modify(
-        &self,
-        id: &str,
-        base_version: Option<&str>,
-        new_parent: Option<&str>,
-        new_name: Option<&str>,
-        content: Option<&Path>,
-        mtime: i64,
-    ) -> Result<FpItem> {
+    pub async fn modify(&self, id: &str, base_version: Option<&str>, new_parent: Option<&str>, new_name: Option<&str>, content: Option<&Path>, mtime: i64) -> Result<FpItem> {
         let root = self.root()?;
         let mut item = self.db().remote_get(&RemoteId::new(id))?.ok_or(FpError::NoSuchItem)?;
         let target_parent = match new_parent {

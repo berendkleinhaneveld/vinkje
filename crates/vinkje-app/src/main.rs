@@ -101,7 +101,14 @@ fn open_with_system(target: &str) -> Result<(), String> {
     } else {
         ("xdg-open", vec![target])
     };
-    std::process::Command::new(program).args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(|_| ()).map_err(|e| e.to_string())
+    std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 /// Opens a folder in the file manager, or a web page in the browser. Only
@@ -142,7 +149,13 @@ fn autostart_set(app: AppHandle, enabled: bool) -> Result<(), String> {
 /// Answers nothing when there is none, or when the answer cannot be had.
 #[tauri::command]
 async fn newer_version() -> Option<Value> {
-    let resp = vinkje_backend::http::client().get("https://api.github.com/repos/berendkleinhaneveld/vinkje/releases/latest").header("accept", "application/vnd.github+json").timeout(Duration::from_secs(10)).send().await.ok()?;
+    let resp = vinkje_backend::http::client()
+        .get("https://api.github.com/repos/berendkleinhaneveld/vinkje/releases/latest")
+        .header("accept", "application/vnd.github+json")
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+        .ok()?;
     let release: Value = resp.error_for_status().ok()?.json().await.ok()?;
     let tag = release["tag_name"].as_str()?.trim_start_matches('v').to_string();
     let parse = |v: &str| v.split('.').map(|p| p.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
