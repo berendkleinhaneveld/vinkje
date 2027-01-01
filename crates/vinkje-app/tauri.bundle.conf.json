@@ -1,0 +1,24 @@
+{
+  "bundle": {
+    "externalBin": ["binaries/vinkjed", "binaries/vinkje"],
+    "macOS": {
+      "minimumSystemVersion": "13.0"
+    },
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/lib/systemd/user/vinkjed.service": "../../platform/linux/systemd/vinkjed.service",
+          "/usr/share/nautilus-python/extensions/vinkje_nautilus.py": "../../platform/linux/nautilus/vinkje_nautilus.py",
+          "/usr/share/kio/servicemenus/vinkje.desktop": "../../platform/linux/dolphin/vinkje.desktop"
+        }
+      },
+      "rpm": {
+        "files": {
+          "/usr/lib/systemd/user/vinkjed.service": "../../platform/linux/systemd/vinkjed.service",
+          "/usr/share/nautilus-python/extensions/vinkje_nautilus.py": "../../platform/linux/nautilus/vinkje_nautilus.py",
+          "/usr/share/kio/servicemenus/vinkje.desktop": "../../platform/linux/dolphin/vinkje.desktop"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+    "KPlugin": {
+        "Name": "Vinkje",
+        "Description": "Shows the sync state of files kept in sync by Vinkje",
+        "License": "MIT OR Apache-2.0"
+    }
+}

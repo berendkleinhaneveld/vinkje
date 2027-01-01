@@ -1,0 +1,108 @@
+name: Release
+
+# Builds the installers when a version tag is pushed, and attaches them to
+# a draft release for a person to publish.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x86_64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, bundles: "deb,rpm,appimage" }
+          - { name: Linux ARM64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, bundles: "deb,rpm,appimage" }
+          - { name: macOS Apple silicon, os: macos-latest, target: aarch64-apple-darwin, bundles: "app" }
+          - { name: macOS Intel, os: macos-latest, target: x86_64-apple-darwin, bundles: "app" }
+          - { name: Windows (untested), os: windows-latest, target: x86_64-pc-windows-msvc, bundles: "nsis" }
+    env:
+      # The app registrations built into the release, if any. Without
+      # them, users fill in their own under Settings.
+      VINKJE_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      VINKJE_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      VINKJE_DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev rpm
+      - name: Install the Tauri bundler
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build the service and the command line tool
+        shell: bash
+        run: |
+          cargo build --release --locked --target ${{ matrix.target }} -p vinkje-daemon -p vinkje-cli
+          ext=""; if [ "${{ runner.os }}" = "Windows" ]; then ext=".exe"; fi
+          mkdir -p crates/vinkje-app/binaries
+          for bin in vinkjed vinkje; do
+            cp "target/${{ matrix.target }}/release/$bin$ext" "crates/vinkje-app/binaries/$bin-${{ matrix.target }}$ext"
+          done
+
+      - name: Build the app
+        working-directory: crates/vinkje-app
+        run: cargo tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} --config tauri.bundle.conf.json
+
+      - name: Add the Finder extension, sign and notarise
+        if: runner.os == 'macOS'
+        env:
+          P12: ${{ secrets.APPLE_DEVELOPER_ID_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          API_KEY: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          PROFILE_APP_B64: ${{ secrets.APPLE_PROFILE_APP_BASE64 }}
+          PROFILE_EXT_B64: ${{ secrets.APPLE_PROFILE_FILEPROVIDER_BASE64 }}
+        run: |
+          app="target/${{ matrix.target }}/release/bundle/macos/Vinkje.app"
+          case "${{ matrix.target }}" in aarch64-*) export ARCHS=arm64 ;; *) export ARCHS=x86_64 ;; esac
+          if [ -n "$P12" ]; then
+            keychain="$RUNNER_TEMP/vinkje.keychain-db"
+            security create-keychain -p ci "$keychain"
+            security set-keychain-settings -lut 3600 "$keychain"
+            security unlock-keychain -p ci "$keychain"
+            echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+            security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k ci "$keychain" > /dev/null
+            security list-keychains -d user -s "$keychain" login.keychain-db
+            export SIGN_IDENTITY="$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n1)"
+            if [ -n "$PROFILE_APP_B64" ]; then echo "$PROFILE_APP_B64" | base64 --decode > "$RUNNER_TEMP/app.provisionprofile"; export PROFILE_APP="$RUNNER_TEMP/app.provisionprofile"; fi
+            if [ -n "$PROFILE_EXT_B64" ]; then echo "$PROFILE_EXT_B64" | base64 --decode > "$RUNNER_TEMP/ext.provisionprofile"; export PROFILE_EXTENSION="$RUNNER_TEMP/ext.provisionprofile"; fi
+            if [ -n "$API_KEY" ]; then echo "$API_KEY" | base64 --decode > "$RUNNER_TEMP/key.p8"; export NOTARY_KEY="$RUNNER_TEMP/key.p8"; fi
+          else
+            echo "::warning::No signing certificate: the macOS app is signed ad hoc and will not load its Finder extension."
+          fi
+          platform/macos/build.sh "$app"
+          mkdir -p dist
+          hdiutil create -volname Vinkje -srcfolder "$app" -ov -format UDZO "dist/Vinkje-${{ matrix.target }}.dmg"
+
+      - name: Collect the installers
+        shell: bash
+        run: |
+          mkdir -p dist
+          find "target/${{ matrix.target }}/release/bundle" -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*-setup.exe' \) -exec cp {} dist/ \;
+          ls -l dist
+
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          draft: true
+          files: dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vinkje-${{ matrix.target }}
+          path: dist/*

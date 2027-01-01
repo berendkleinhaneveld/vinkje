@@ -1,0 +1,29 @@
+[package]
+name = "vinkje-store-folder"
+description = "Vinkje's plain-folder local store: an ordinary directory, a file watcher, and the system trash"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1.96"
+directories = "6.0.0"
+notify = "9.0.1"
+percent-encoding = "2.3.2"
+rand = "0.10.5"
+time = { version = "0.3.55", features = ["formatting", "local-offset"] }
+tokio = { version = "1.55.1", features = ["fs", "sync", "rt", "time"] }
+tracing = "0.1.45"
+vinkje-backend.workspace = true
+vinkje-core.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros"] }
+
+[target."cfg(windows)".dependencies]
+file-id = "0.2.3"

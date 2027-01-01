@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# The app needs the desktop libraries of the platform (WebKitGTK on Linux),
+# so plain `cargo build` and `cargo test` leave it out. Build it with
+# `cargo build -p vinkje-app`.
+default-members = ["crates/vinkje-backend", "crates/vinkje-core", "crates/vinkje-store-folder", "crates/vinkje-store-fileprovider", "crates/vinkje-nextcloud", "crates/vinkje-dropbox", "crates/vinkje-gdrive", "crates/vinkje-testkit", "crates/vinkje-ipc", "crates/vinkje-daemon", "crates/vinkje-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/berendkleinhaneveld/vinkje"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.dependencies]
+vinkje-backend = { path = "crates/vinkje-backend" }
+vinkje-core = { path = "crates/vinkje-core" }
+vinkje-store-folder = { path = "crates/vinkje-store-folder" }
+vinkje-nextcloud = { path = "crates/vinkje-nextcloud" }
+vinkje-dropbox = { path = "crates/vinkje-dropbox" }
+vinkje-gdrive = { path = "crates/vinkje-gdrive" }
+vinkje-ipc = { path = "crates/vinkje-ipc" }
+vinkje-daemon = { path = "crates/vinkje-daemon" }
+vinkje-store-fileprovider = { path = "crates/vinkje-store-fileprovider" }
+vinkje-testkit = { path = "crates/vinkje-testkit" }
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[workspace.lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
+large_enum_variant = "allow"

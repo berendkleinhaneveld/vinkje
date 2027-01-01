@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>Vinkje</string>
+    <key>CFBundleExecutable</key>
+    <string>VinkjeFileProvider</string>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.berendkleinhaneveld.vinkje.fileprovider</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>VinkjeFileProvider</string>
+    <key>CFBundlePackageType</key>
+    <string>XPC!</string>
+    <key>CFBundleShortVersionString</key>
+    <string>VINKJE_VERSION</string>
+    <key>CFBundleVersion</key>
+    <string>VINKJE_VERSION</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>NSExtension</key>
+    <dict>
+        <key>NSExtensionFileProviderDocumentGroup</key>
+        <string>group.io.github.berendkleinhaneveld.vinkje</string>
+        <key>NSExtensionFileProviderSupportsEnumeration</key>
+        <true/>
+        <key>NSExtensionPointIdentifier</key>
+        <string>com.apple.fileprovider-nonui</string>
+        <key>NSExtensionPrincipalClass</key>
+        <string>VinkjeFileProvider.Extension</string>
+        <key>NSExtensionFileProviderActions</key>
+        <array>
+            <dict>
+                <key>NSExtensionFileProviderActionIdentifier</key>
+                <string>io.github.berendkleinhaneveld.vinkje.link</string>
+                <key>NSExtensionFileProviderActionName</key>
+                <string>Copy Vinkje Link</string>
+                <key>NSExtensionFileProviderActionActivationRule</key>
+                <string>SUBQUERY(fileproviderItems, $item, 1 == 1).@count == 1</string>
+            </dict>
+        </array>
+    </dict>
+</dict>
+</plist>

@@ -1,0 +1,22 @@
+[package]
+name = "vinkje-ipc"
+description = "Vinkje's status and control protocol: versioned JSON lines over a local socket"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1.96"
+directories = "6.0.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+thiserror = "2.0.30"
+tokio = { version = "1.55.1", features = ["net", "io-util", "sync", "rt", "macros", "time"] }
+tracing = "0.1.45"
+
+[dev-dependencies]
+tempfile = "3.27.0"

@@ -1,0 +1,33 @@
+# What may go into a Vinkje build. Checked in CI by cargo-deny.
+
+[advisories]
+# Known vulnerabilities fail the build.
+
+[licenses]
+# Vinkje is MIT OR Apache-2.0. These are the licenses its dependencies may
+# carry; a dependency under any other license fails the check and gets
+# looked at by a person.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "BSL-1.0",
+    "CC0-1.0",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "CDLA-Permissive-2.0",
+    "OpenSSL",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

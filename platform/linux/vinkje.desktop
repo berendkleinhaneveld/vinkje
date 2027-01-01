@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Vinkje
+Comment=Keeps folders in sync with Nextcloud, Dropbox and Google Drive
+Exec=vinkje-app
+Icon=vinkje
+Categories=Utility;Network;FileTransfer;
+StartupNotify=true
