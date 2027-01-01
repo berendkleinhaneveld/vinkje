@@ -89,8 +89,22 @@ jobs:
       # and signs them ad hoc. This proves that the Swift code builds, not
       # that macOS loads it: that needs Beer's signing identity.
       - run: |
-          mkdir -p build/Vinkje.app/Contents/MacOS
-          platform/macos/build.sh build/Vinkje.app
+          app=build/Vinkje.app
+          mkdir -p "$app/Contents/MacOS"
+          printf '#!/bin/sh\n' > "$app/Contents/MacOS/Vinkje" && chmod +x "$app/Contents/MacOS/Vinkje"
+          cat > "$app/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleExecutable</key><string>Vinkje</string>
+          <key>CFBundleIdentifier</key><string>io.github.berendkleinhaneveld.vinkje</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleVersion</key><string>0</string>
+          </dict></plist>
+          PLIST
+          platform/macos/build.sh "$app"
+          # The helper runs and explains itself without touching the system.
+          "$app/Contents/MacOS/vinkje-fpctl" 2>&1 | grep -q usage
 
   nextcloud:
     name: Against a real Nextcloud

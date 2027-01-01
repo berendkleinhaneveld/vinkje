@@ -8,11 +8,16 @@ use std::time::Duration;
 use vinkje_daemon::{Dirs, Endpoints};
 use vinkje_testkit::{MockServer, NEXTCLOUD_PASSWORD, NEXTCLOUD_USER};
 
+/// A Unix socket in the test's folder, or a named pipe of its own.
+fn socket(home: &Path) -> std::path::PathBuf {
+    if cfg!(windows) { std::path::PathBuf::from(format!(r"\\.\pipe\vinkje-cli-test-{}", std::process::id())) } else { home.join("v.sock") }
+}
+
 fn vinkje(home: &Path, args: &[&str]) -> (bool, String, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_vinkje"))
         .args(args)
         .env("VINKJE_HOME", home)
-        .env("VINKJE_SOCKET", home.join("v.sock"))
+        .env("VINKJE_SOCKET", socket(home))
         .env("HOME", home)
         .env("XDG_DATA_HOME", home.join("data"))
         .output()
@@ -42,9 +47,14 @@ async fn the_tool_drives_the_service() {
     let tmp = tempfile::tempdir().unwrap();
     let home = tmp.path().to_path_buf();
     std::fs::write(home.join("config.toml"), "[settings]\ntoken_store = \"file\"\npoll_seconds = 5\n").unwrap();
-    let (dirs, endpoints, socket) = (Dirs::at(&home), Endpoints::mock(&server.base), home.join("v.sock"));
-    tokio::spawn(async move { vinkje_daemon::run(dirs, endpoints, &socket, std::future::pending()).await });
-    until("the service listens", || home.join("v.sock").exists());
+    let (dirs, endpoints, sock) = (Dirs::at(&home), Endpoints::mock(&server.base), socket(&home));
+    tokio::spawn(async move { vinkje_daemon::run(dirs, endpoints, &sock, std::future::pending()).await });
+    for _ in 0..400 {
+        if vinkje_ipc::Client::connect(&socket(&home)).await.is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
     server.cloud.put("Docs/a.txt", b"aaa");
     server.cloud.put("Photos/p.jpg", b"ppp");
 

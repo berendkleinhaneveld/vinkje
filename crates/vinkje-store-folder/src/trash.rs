@@ -21,7 +21,7 @@ pub fn trash(item: &Path, sync_root: &Path) -> io::Result<()> {
     {
         let home_trash = directories::BaseDirs::new().map(|d| d.home_dir().join(".Trash"));
         match home_trash {
-            Some(dir) if dir.is_dir() => move_into(item, &dir).or_else(|_| fallback(item, sync_root)),
+            Some(dir) if dir.is_dir() => move_into(item, &dir).map(|_| ()).or_else(|_| fallback(item, sync_root)),
             _ => fallback(item, sync_root),
         }
     }

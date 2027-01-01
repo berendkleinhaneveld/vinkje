@@ -28,7 +28,10 @@ dropbox_app_key = "test-dropbox"
 "#;
 
 async fn start_service(home: &Path, server: &MockServer) -> (PathBuf, tokio::task::JoinHandle<Result<(), String>>, Client) {
-    let socket = home.join("v.sock");
+    // A Unix socket in the test's folder, or a named pipe of its own.
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let socket = if cfg!(windows) { PathBuf::from(format!(r"\\.\pipe\vinkje-test-{}-{n}", std::process::id())) } else { home.join("v.sock") };
     let (dirs, endpoints, sock) = (Dirs::at(home), Endpoints::mock(&server.base), socket.clone());
     let task = tokio::spawn(async move { vinkje_daemon::run(dirs, endpoints, &sock, std::future::pending()).await });
     for _ in 0..200 {
