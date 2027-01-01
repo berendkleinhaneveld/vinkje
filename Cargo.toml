@@ -16,14 +16,9 @@ unsafe_code = "forbid"
 vinkje-backend = { path = "crates/vinkje-backend" }
 vinkje-core = { path = "crates/vinkje-core" }
 vinkje-store-folder = { path = "crates/vinkje-store-folder" }
-vinkje-store-fileprovider = { path = "crates/vinkje-store-fileprovider" }
-vinkje-store-cloudfiles = { path = "crates/vinkje-store-cloudfiles" }
 vinkje-nextcloud = { path = "crates/vinkje-nextcloud" }
 vinkje-dropbox = { path = "crates/vinkje-dropbox" }
 vinkje-gdrive = { path = "crates/vinkje-gdrive" }
-vinkje-ipc = { path = "crates/vinkje-ipc" }
-vinkje-daemon = { path = "crates/vinkje-daemon" }
-vinkje-testkit = { path = "crates/vinkje-testkit" }
 
 [profile.release]
 lto = "thin"

@@ -1,11 +1,30 @@
 [package]
 name = "vinkje-testkit"
+description = "Mock Nextcloud, Dropbox and Google Drive servers for Vinkje's tests"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+publish = false
 
 [lints]
 workspace = true
 
 [dependencies]
+axum = "0.8.9"
+base64 = "0.23.1"
+hex = "0.4.3"
+serde_json = "1.0.158"
+time = { version = "0.3.55", features = ["formatting", "parsing"] }
+tokio = { version = "1.55.1", features = ["full"] }
+url = "2.5.9"
+vinkje-backend.workspace = true
+
+[dev-dependencies]
+vinkje-core.workspace = true
+vinkje-nextcloud.workspace = true
+vinkje-dropbox.workspace = true
+vinkje-gdrive.workspace = true
+vinkje-store-folder.workspace = true
+tempfile = "3.27.0"
+reqwest = { version = "0.13.6", default-features = false, features = ["rustls", "json"] }

@@ -1,5 +1,6 @@
 [package]
 name = "vinkje-nextcloud"
+description = "Vinkje's Nextcloud backend: WebDAV for files, OCS for share links and account data"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,3 +10,13 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+async-trait = "0.1.96"
+quick-xml = "0.43.0"
+rand = "0.10.5"
+reqwest = { version = "0.13.6", default-features = false, features = ["rustls", "json", "stream", "form", "query"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+tokio = { version = "1.55.1", features = ["fs", "time"] }
+tracing = "0.1.45"
+url = "2.5.9"
+vinkje-backend.workspace = true

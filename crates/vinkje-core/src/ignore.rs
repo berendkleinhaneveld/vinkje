@@ -22,6 +22,8 @@ pub const DEFAULT_PATTERNS: &[&str] = &[
     "*.part",
     "*.crdownload",
     ".vinkje-tmp-*",
+    ".vinkje-folder",
+    ".vinkje-trash",
     ".directory",
 ];
 

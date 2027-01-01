@@ -226,3 +226,88 @@ mod tests {
         assert_eq!(r.unwrap(), 3);
     }
 }
+
+/// How a backend proves who it is.
+#[derive(Clone)]
+pub enum Auth {
+    None,
+    Basic { user: String, password: String },
+    Bearer(Arc<crate::oauth::TokenSource>),
+}
+
+/// Sends a request with authentication, retries, and status checking. The
+/// request is built by `build` each time, because a body that streams from
+/// a file cannot be replayed. A bearer token the service rejects is renewed
+/// once before giving up.
+pub async fn send<F, Fut>(what: &str, auth: &Auth, build: F) -> Result<reqwest::Response>
+where
+    F: Fn() -> Fut,
+    Fut: Future<Output = Result<reqwest::RequestBuilder>>,
+{
+    let renewed = std::sync::atomic::AtomicBool::new(false);
+    retry(what, || async {
+        loop {
+            let mut req = build().await?;
+            match auth {
+                Auth::None => {}
+                Auth::Basic { user, password } => req = req.basic_auth(user, Some(password)),
+                Auth::Bearer(tokens) => req = req.bearer_auth(tokens.access_token().await?),
+            }
+            match check(req.send().await?).await {
+                Err(e) if e.kind == ErrorKind::Auth && !renewed.swap(true, Ordering::Relaxed) => {
+                    if let Auth::Bearer(tokens) = auth {
+                        tokens.invalidate().await?;
+                        continue;
+                    }
+                    return Err(e);
+                }
+                other => return other,
+            }
+        }
+    })
+    .await
+}
+
+/// Seconds since the Unix epoch for an RFC 3339 time such as
+/// `2027-01-01T09:35:47.123Z`.
+pub fn parse_rfc3339(s: &str) -> Option<i64> {
+    time::OffsetDateTime::parse(s, &time::format_description::well_known::Rfc3339).ok().map(|t| t.unix_timestamp())
+}
+
+/// `2027-01-01T09:35:47Z`.
+pub fn format_rfc3339(secs: i64) -> String {
+    let t = time::OffsetDateTime::from_unix_timestamp(secs).unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
+    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", t.year(), u8::from(t.month()), t.day(), t.hour(), t.minute(), t.second())
+}
+
+/// Seconds since the Unix epoch for an HTTP date such as
+/// `Fri, 01 Jan 2027 09:35:47 GMT`.
+pub fn parse_http_date(s: &str) -> Option<i64> {
+    time::OffsetDateTime::parse(s.trim(), &time::format_description::well_known::Rfc2822).ok().map(|t| t.unix_timestamp())
+}
+
+/// Percent-encodes one path segment for use in a URL.
+pub fn encode_segment(segment: &str) -> String {
+    use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+    const SET: &AsciiSet = &NON_ALPHANUMERIC.remove(b'-').remove(b'_').remove(b'.').remove(b'~');
+    utf8_percent_encode(segment, SET).to_string()
+}
+
+/// Percent-encodes a slash-separated path, keeping the slashes.
+pub fn encode_path(path: &str) -> String {
+    path.split('/').map(encode_segment).collect::<Vec<_>>().join("/")
+}
+
+#[cfg(test)]
+mod time_tests {
+    use super::*;
+
+    #[test]
+    fn times_round_trip() {
+        assert_eq!(parse_rfc3339("2027-01-01T09:35:47.123Z"), Some(1798796147));
+        assert_eq!(format_rfc3339(1798796147), "2027-01-01T09:35:47Z");
+        assert_eq!(parse_http_date("Fri, 01 Jan 2027 09:35:47 GMT"), Some(1798796147));
+        assert_eq!(parse_rfc3339("nonsense"), None);
+        assert_eq!(encode_path("a b/ü&c/d#1.txt"), "a%20b/%C3%BC%26c/d%231.txt");
+    }
+}

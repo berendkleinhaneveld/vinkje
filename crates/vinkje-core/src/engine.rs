@@ -804,17 +804,18 @@ impl Engine {
         } else {
             self.db.by_path(folder, false).ok_or_else(|| Error::Refused(format!("no such folder on the server: {folder}")))?.id
         };
+        let excluded_paths = self.excluded_paths()?;
+        let inherited = !folder.is_empty() && covered(&excluded_paths, folder);
         let mut kids = self.db.remote_children(&folder_id)?;
-        let live_listing = kids.is_empty();
+        // A deselected folder may never have been walked, or not since it
+        // was deselected, so what the database holds below it can be
+        // missing or stale. Ask the service instead.
+        let live_listing = kids.is_empty() || inherited;
         if live_listing {
-            // Nothing known below: either it is empty, or it was never
-            // walked because it is deselected. Ask the service.
             kids = self.backend.list_children(&folder_id, self.index()).await?;
         }
         let excluded = self.db.excluded();
         let pending = self.db.pending()?;
-        let excluded_paths = self.excluded_paths()?;
-        let inherited = covered(&excluded_paths, folder) && !folder.is_empty();
         let mut out = Vec::new();
         for k in kids {
             let p = path::join(folder, &k.name);
@@ -828,7 +829,7 @@ impl Engine {
             };
             let size = match k.kind {
                 Kind::File => k.size,
-                Kind::Folder if live_listing || k.size > 0 => k.size,
+                Kind::Folder if k.size > 0 => k.size,
                 Kind::Folder => self.subtree_size(&k.id)?,
             };
             out.push(TreeNode { id: k.id.0.clone(), name: k.name.clone(), path: p, is_folder: k.kind == Kind::Folder, size, selection });
@@ -849,15 +850,44 @@ impl Engine {
             let mut kids = self.db.remote_children(&at)?;
             if !kids.iter().any(|k| k.name == part) {
                 kids = self.backend.list_children(&at, self.index()).await?;
-                for k in &kids {
-                    self.db.upsert_remote(k)?;
-                }
+                self.remember_unwalked(&kids)?;
             }
             let hit = kids.into_iter().find(|k| k.name == part).ok_or_else(|| Error::Refused(format!("no such item on the server: {p}")))?;
             at = hit.id.clone();
             found = Some(hit);
         }
         found.ok_or_else(|| Error::Refused("the top of the account is always selected".into()))
+    }
+
+    /// Stores items learned from a live listing, without overwriting what
+    /// the change feed already delivered. Folders get an empty revision,
+    /// which marks them as not walked yet.
+    fn remember_unwalked(&self, items: &[RemoteItem]) -> Result<()> {
+        for k in items {
+            if self.db.remote_get(&k.id)?.is_none() {
+                let mut k = k.clone();
+                if k.kind == Kind::Folder {
+                    k.rev = String::new();
+                }
+                self.db.upsert_remote(&k)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Clears the recorded revision of a folder and of the folders above
+    /// it, so that a backend that walks the tree walks them again.
+    fn mark_unwalked(&self, item: &RemoteItem) -> Result<()> {
+        let root = self.db.root()?;
+        let mut at = Some(item.clone());
+        while let Some(mut it) = at {
+            if it.kind == Kind::Folder && !it.rev.is_empty() {
+                it.rev = String::new();
+                self.db.upsert_remote(&it)?;
+            }
+            at = if Some(&it.parent) == root.as_ref() { None } else { self.db.remote_get(&it.parent)? };
+        }
+        Ok(())
     }
 
     /// Selects or deselects a remote item for this device. Deselecting
@@ -886,11 +916,7 @@ impl Engine {
                     let mut kids = self.db.remote_children(&anc.id)?;
                     if kids.len() <= 1 {
                         kids = self.backend.list_children(&anc.id, self.index()).await?;
-                        for k in &kids {
-                            if self.db.remote_get(&k.id)?.is_none() {
-                                self.db.upsert_remote(k)?;
-                            }
-                        }
+                        self.remember_unwalked(&kids)?;
                     }
                     for k in kids {
                         if k.id != child.id {
@@ -903,6 +929,11 @@ impl Engine {
             }
             self.db.set_excluded(excluded)?;
             self.db.set_pending(&pending)?;
+            // What was skipped while deselected has to be looked at again.
+            self.mark_unwalked(&item)?;
+            if let Some(cursor) = self.db.cursor()? {
+                self.db.set_meta("cursor", &self.backend.cursor_after_select(cursor))?;
+            }
         } else {
             self.check_nothing_unsynced(p).await?;
             excluded.insert(item.id.clone());

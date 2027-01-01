@@ -201,6 +201,14 @@ pub trait Backend: Send + Sync {
         Ok(true)
     }
 
+    /// Called when the user selects a folder that was deselected. Returns
+    /// the cursor to continue from. A backend that finds changes by walking
+    /// returns one that makes the next call look again at folders it had
+    /// skipped.
+    fn cursor_after_select(&self, cursor: String) -> String {
+        cursor
+    }
+
     /// The direct children of a folder, straight from the service. Used by
     /// the selective sync picker for folders the engine has not walked.
     async fn list_children(&self, folder: &RemoteId, index: &dyn RemoteIndex) -> Result<Vec<RemoteItem>>;
