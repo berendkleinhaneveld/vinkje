@@ -946,6 +946,7 @@ impl Engine {
             self.db.add_activity("deselected", p, "no longer on this device")?;
         }
         self.live().excluded = self.excluded_paths()?;
+        self.db.log_touch_subtree(&item.id)?;
         self.notify();
         Ok(())
     }

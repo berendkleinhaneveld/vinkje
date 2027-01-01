@@ -659,6 +659,19 @@ impl Db {
         Ok(self.conn().query_row("SELECT coalesce(min(seq), 0) FROM remote_log", [], |r| r.get(0))?)
     }
 
+    /// Adds a log entry for an item and everything below it, so that a
+    /// reader of the log looks at them again. Used when the selection
+    /// changes: the items did not change, but whether they show did.
+    pub fn log_touch_subtree(&self, id: &RemoteId) -> Result<()> {
+        self.conn().execute(
+            "WITH RECURSIVE sub(id) AS (
+                 SELECT ?1 UNION ALL SELECT r.id FROM remote r JOIN sub ON r.parent = sub.id)
+             INSERT INTO remote_log (id, deleted) SELECT id, 0 FROM sub WHERE id IN (SELECT id FROM remote)",
+            params![id.0],
+        )?;
+        Ok(())
+    }
+
     pub fn trim_log(&self, keep: i64) -> Result<()> {
         self.conn().execute("DELETE FROM remote_log WHERE seq <= (SELECT max(seq) FROM remote_log) - ?1", params![keep])?;
         Ok(())

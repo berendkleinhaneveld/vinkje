@@ -1,5 +1,6 @@
 [package]
 name = "vinkje-store-fileprovider"
+description = "The service side of Vinkje's macOS File Provider extension"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,3 +10,16 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+async-trait = "0.1.96"
+rand = "0.10.5"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+thiserror = "2.0.30"
+tokio = { version = "1.55.1", features = ["fs", "sync"] }
+tracing = "0.1.45"
+vinkje-backend.workspace = true
+vinkje-core.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros"] }
